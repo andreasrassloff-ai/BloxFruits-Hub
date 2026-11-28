@@ -81,60 +81,64 @@ return function(H)
             end
         end
     end
-    -- Physical-fruit detection is deliberately conservative.
-    function H.carriedFruit()
-        for o in pairs(H.inventory()) do
-            if H.fruitName(o) then
-                local n=o.Name:lower()
-                local tip=o.ToolTip:lower()
-                local handle=o:FindFirstChild("Handle",true)
-                local a,bn=n:match("^(.+)%-(.+)$")
-                local physical=(handle and handle:IsA("BasePart")) or o:GetAttribute("OriginalName")~=nil
-                    or n:find(" fruit",1,true) or (a and bn and H.norm(a)==H.norm(bn))
-                -- A handle-less ability tool with the standard ability tooltip is not a physical fruit.
-                if physical or tip~="blox fruit" then return H.fruitDisplay(o) end
-            end
-        end
-    end
+    -- HP-only safety: equipped fruit abilities must not block boss combat.
     function H.bossRisk()
         local _,_,h=H.char()
         if not h or h.Health<=0 or h.MaxHealth<=0 then return "Character unavailable" end
         local hp=h.Health/h.MaxHealth
         if hp<c.bossRetreatHP then b.recovering=true end
         if b.recovering and hp>=c.bossResumeHP then b.recovering=false end
-        local fruit=H.carriedFruit()
-        if fruit then return "Physical fruit protected: "..fruit end
-        if b.recovering or hp<c.bossResumeHP then
-            return "HP protection: "..math.floor(hp*100).."%"
-        end
+        if b.recovering then return "Recovering HP: "..math.floor(hp*100).."%" end
     end
-    -- During an ongoing fight allow HP down to the retreat threshold, not the start threshold.
     function H.bossCombatRisk()
         local _,_,h=H.char()
         if not h or h.Health<=0 or h.MaxHealth<=0 then return "Character unavailable" end
-        if h.Health/h.MaxHealth<=c.bossRetreatHP then b.recovering=true; return "Low HP" end
-        local fruit=H.carriedFruit()
-        if fruit then return "Physical fruit protected: "..fruit end
+        if h.Health/h.MaxHealth<c.bossRetreatHP then b.recovering=true; return "HP below 40%" end
     end
     function H.bossSafetyNeeded()
         if not b.engaged then return false end
+        if b.retreating then return true end
         local risk=H.bossCombatRisk()
-        if risk then b.retreating=true; b.riskReason=risk end
+        if risk then b.retreating=true; b.riskReason=risk; b.retreatTarget=nil end
         return b.retreating==true
     end
     function H.bossSafetyStep(v)
         local info=b.engaged
-        if not info then b.retreating=false; return end
         local _,r,h=H.char()
-        if not r or not h or h.Health<=0 then b.engaged=nil; b.retreating=false; return end
-        H.status("boss","Retreating: "..tostring(b.riskReason))
-        local target=info.giver+Vector3.new(0,3,0)
-        if H.fly(target,v) then
-            b.engaged=nil; b.retreating=false
-            H.status("boss","Retreated; boss combat paused until safe")
-            H.log("Boss safety retreat completed")
+        if not info or not r or not h or h.Health<=0 or h.MaxHealth<=0 then
+            b.engaged=nil; b.retreating=false; b.retreatTarget=nil; return
+        end
+        local _,_,enemyRoot=H.enemy(info.name,info.alias)
+        local enemyPos=enemyRoot and enemyRoot.Position or info.spawn
+        local delta=r.Position-enemyPos
+        local horizontal=Vector3.new(delta.X,0,delta.Z)
+        local hp=h.Health/h.MaxHealth
+        local safeDistance=c.bossRetreatDistance
+        if horizontal.Magnitude<safeDistance-15 then
+            H.status("boss","Retreating | HP: "..math.floor(hp*100).."%")
+            if not b.retreatTarget then
+                local away=horizontal
+                if away.Magnitude<1 then
+                    local fallback=info.giver-enemyPos
+                    away=Vector3.new(fallback.X,0,fallback.Z)
+                end
+                if away.Magnitude<1 then away=Vector3.new(1,0,0) end
+                local p=enemyPos+away.Unit*(safeDistance+25)
+                b.retreatTarget=Vector3.new(p.X,r.Position.Y,p.Z)
+            end
+            local target=b.retreatTarget
+            H.fly(target,v)
+            b.retreatTarget=nil
+            return
+        end
+        b.retreatTarget=nil
+        if hp>=c.bossResumeHP then
+            b.engaged=nil; b.retreating=false; b.recovering=false
+            H.status("boss","HP recovered; resuming")
+            H.log("Boss HP recovery completed")
         else
-            task.wait(1)
+            H.status("boss","Keeping distance | HP: "..math.floor(hp*100).."%")
+            task.wait(0.35)
         end
     end
     local function choose()
