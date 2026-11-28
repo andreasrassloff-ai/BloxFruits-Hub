@@ -125,19 +125,39 @@ return function(H)
         return (b and o:IsDescendantOf(b)) or (ch and o:IsDescendantOf(ch)) or false
     end
     function H.active(v) return s.running and s.epoch==v and s.priority~="None" end
+    -- Share an enemy index across all target lookups instead of traversing
+    -- every enemy's descendants once for each boss name.
+    local enemyIndex={}
+    local enemyFolder
+    local enemyIndexAt=-math.huge
+    local function normalized(n)
+        return tostring(n):lower():gsub("%b[]",""):gsub("%b()",""):gsub("%s+lv%.?%s*%d+.*$",""):gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
+    end
+    local function refreshEnemies(folder)
+        if folder==enemyFolder and os.clock()-enemyIndexAt<1 then return end
+        enemyFolder=folder
+        enemyIndexAt=os.clock()
+        enemyIndex={}
+        for _,o in ipairs(folder:GetDescendants()) do
+            if o:IsA("Model") and o:FindFirstChildOfClass("Humanoid") then
+                local key=normalized(o.Name)
+                local list=enemyIndex[key]
+                if not list then list={}; enemyIndex[key]=list end
+                table.insert(list,o)
+            end
+        end
+    end
     function H.enemy(name,alias)
-        local f=H.world:FindFirstChild("Enemies")
-        if not f then return end
+        local folder=H.world:FindFirstChild("Enemies")
+        if not folder then return end
+        refreshEnemies(folder)
         local _,playerRoot=H.char()
         local best,bestHum,bestRoot,bestDistance
-        local function normalized(n)
-            return tostring(n):lower():gsub("%b[]",""):gsub("%b()",""):gsub("%s+lv%.?%s*%d+.*$",""):gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
-        end
-        local wanted,alternate=normalized(name),alias and normalized(alias)
-        for _,o in ipairs(f:GetDescendants()) do
-            if o:IsA("Model") then
-                local n=normalized(o.Name)
-                if n==wanted or n==wanted.."s" or (alternate and (n==alternate or n==alternate.."s")) then
+        local keys={normalized(name),normalized(name).."s"}
+        if alias then table.insert(keys,normalized(alias)); table.insert(keys,normalized(alias).."s") end
+        for _,key in ipairs(keys) do
+            for _,o in ipairs(enemyIndex[key] or {}) do
+                if o:IsDescendantOf(folder) then
                     local h=o:FindFirstChildOfClass("Humanoid")
                     local r=H.part(o)
                     if h and r and h.Health>0 then
@@ -232,7 +252,6 @@ return function(H)
         H.connect(H.run.PreSimulation,H.ensureUnseated)
         H.connect(H.player.CharacterRemoving,H.restoreSeat)
         H.connect(H.run.PreSimulation,holdBossPose)
-        H.connect(H.run.RenderStepped,holdBossPose)
         H.connect(H.run.Stepped,function()
             if not s.running or not c.noClip then return end
             local ch=H.player.Character
@@ -484,18 +503,36 @@ return function(H)
         if s.scanned and (not s.lastFruit or now-s.lastFruit>=c.fruitInterval-120) then s.lastFruit=now; s.fruitAlerted=false end
     end
     function H.startFruit()
+        local pending={}
         H.connect(H.world.DescendantAdded,function(o)
-            for _,delay in ipairs({0.2,1.5}) do
-                task.delay(delay,function()
-                    if not s.running then return end
-                    local p=o
-                    for _=1,6 do
-                        if not p or p==H.world then break end
-                        if p:IsA("Tool") or p:IsA("Model") then H.registerFruit(p) end
-                        p=p.Parent
-                    end
-                end)
+            if not s.running then return end
+            local p=o
+            for _=1,6 do
+                if not p or p==H.world then break end
+                if (p:IsA("Tool") or p:IsA("Model")) and H.fruitName(p) then
+                    pending[p]=os.clock()+0.3
+                end
+                p=p.Parent
             end
+        end)
+        task.spawn(function()
+            while s.running do
+                local now=os.clock()
+                local processed=0
+                for o,due in pairs(pending) do
+                    if due<=now then
+                        pending[o]=nil
+                        if o.Parent then
+                            local ok,err=pcall(H.registerFruit,o)
+                            if not ok then warn("[Fruit event]",err) end
+                        end
+                        processed+=1
+                        if processed>=50 then break end
+                    end
+                end
+                task.wait(0.3)
+            end
+            table.clear(pending)
         end)
     end
     function H.nearestFruit()
@@ -580,14 +617,27 @@ return function(H)
         for o,t in pairs(s.fruitRetries) do if t<=os.clock() or not o:IsDescendantOf(H.world) then s.fruitRetries[o]=nil end end
     end
     function H.scan()
-        local found={}
-        for _,o in ipairs(H.world:GetDescendants()) do
-            if o:IsA("Tool") or o:IsA("Model") then H.registerFruit(o) end
-            if isChest(o) then table.insert(found,o) end
-        end
-        s.chests=found
-        for o in pairs(s.fruits) do if not H.isFruit(o) then s.fruits[o]=nil; H.removeMarker(o) end end
-        s.scanned=true
+        if s.scanBusy or not s.running then return end
+        s.scanBusy=true
+        local ok,err=pcall(function()
+            local found={}
+            local scanChests=s.mode=="Chest" or s.mode=="Explore"
+            local objects=H.world:GetDescendants()
+            for i,o in ipairs(objects) do
+                if not s.running then return end
+                if o.Parent then
+                    if o:IsA("Tool") or o:IsA("Model") then H.registerFruit(o) end
+                    if scanChests and isChest(o) then table.insert(found,o) end
+                end
+                if i%250==0 then task.wait() end
+            end
+            if not s.running then return end
+            if scanChests then s.chests=found end
+            for o in pairs(s.fruits) do if not H.isFruit(o) then s.fruits[o]=nil; H.removeMarker(o) end end
+            s.scanned=true
+        end)
+        s.scanBusy=false
+        if not ok then error(err) end
     end
     function H.bestChest()
         local _,r=H.char()
@@ -1421,7 +1471,7 @@ return function(H)
             while s.running do
                 local ok,e=pcall(H.scan)
                 if not ok then warn("[Scanner]",e) end
-                task.wait(3)
+                task.wait(6)
             end
         end)
         task.spawn(function()
@@ -1475,7 +1525,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.15",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.16",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1608,6 +1658,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.15","Forgotten Island mob spawn search")
+    H.notify("Second Sea Hub V2.8.16","Reduced client scan workload")
 end
 end)()(H)
