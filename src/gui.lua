@@ -24,7 +24,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.2",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -63,7 +63,7 @@ return function(H)
         for i,name in ipairs({"Fruits","History","Chest Memory"}) do button(tabs,name,UDim2.fromScale(0.32,1),UDim2.fromScale((i-1)*0.34,0),function() s.view=name end) end
         U.list=new("ScrollingFrame",row(145),{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(24,26,36),BorderSizePixel=0,ScrollBarThickness=3,CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y})
         new("UIListLayout",U.list,{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder})
-        heading("GACHA",purple); setting("gacha","Auto Buy Random Fruit",function() if c.gacha and not s.gacha.lastPurchase then s.gacha.nextAttempt=0 end end)
+        heading("GACHA",purple); setting("gacha","Auto Buy Random Fruit")
         line("gachaTimer","Next Roll: Unknown",gold); line("balance","Beli: --"); line("price","Estimated price: --"); line("lastFruit","Last fruit: None",green); line("gacha","Inactive",nil,35)
         heading("CHESTS AND EXPLORATION",gold); mode("Chest","Auto Chest"); mode("Explore","Auto Explore")
         setting("highValue","High Value"); setting("fullMap","Full Map")
@@ -107,7 +107,13 @@ return function(H)
         if s.lastFruit and now-s.lastFruit>=c.fruitInterval and not s.fruitAlerted then s.fruitAlerted=true; H.notify("Fruit timer","Expected spawn window") end
         U.balance.Text="Beli: "..tostring(H.data("Beli") or "Unknown"); U.price.Text="Estimated price: "..tostring(H.price() or "Unknown")
         U.lastFruit.Text="Last fruit: "..g.lastFruit.." | Bought: "..s.counts.gacha
-        U.gachaTimer.Text=f.active and "Paused | Factory" or s.priority=="Fruit" and "Paused | Fruit" or g.lastPurchase and now<g.lastPurchase+c.gachaInterval and "Next Roll ~ "..H.fmt(g.lastPurchase+c.gachaInterval-now) or g.busy and "Gacha active" or not c.gacha and "Disabled" or "Next check: "..H.fmt(g.nextAttempt-now)
+        if not c.gacha then U.gachaTimer.Text="Auto Buy Disabled"
+        elseif g.nextAttempt>now and g.cooldownSource then
+            U.gachaTimer.Text="Next Roll: "..H.fmt(g.nextAttempt-now).." ["..g.cooldownSource.."]"
+        elseif g.busy then U.gachaTimer.Text="Gacha active"
+        elseif g.nextAttempt>now then U.gachaTimer.Text="Next check: "..H.fmt(g.nextAttempt-now)
+        elseif f.active or s.priority=="Fruit" then U.gachaTimer.Text="Ready | higher priority active"
+        else U.gachaTimer.Text="Ready to roll" end
         U.stats.Text=string.format("Chests: %d | Bosses: %d | Cores: %d",s.counts.chests,s.counts.bosses,s.counts.cores)
         U.route.Text="Explored: "..s.explored.."/"..#s.route; U.memory.Text="Chest Memory: "..#s.memory
         local n=0
