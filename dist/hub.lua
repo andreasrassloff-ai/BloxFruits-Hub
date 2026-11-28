@@ -16,7 +16,27 @@ return function(H)
         chestTypes={Diamond={rank=3,cd=720},Gold={rank=2,cd=360},Silver={rank=1,cd=180},Unknown={rank=0,cd=720}},
         fallbackMobs={
             {name="Water Fighter",level=1450,quest="ForgottenQuest",questIndex=2,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3263,299,-10553)},
-            {name="Sea Soldier",level=1425,quest="ForgottenQuest",questIndex=1,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3185,59,-9664)}
+            {name="Sea Soldier",level=1425,quest="ForgottenQuest",questIndex=1,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3185,59,-9664)},
+            {name="Snow Lurker",level=1375,quest="FrostQuest",questIndex=2,mob=true,giver=Vector3.new(5668,28,-6485),spawn=Vector3.new(5628,58,-6618)},
+            {name="Arctic Warrior",level=1350,quest="FrostQuest",questIndex=1,mob=true,giver=Vector3.new(5668,28,-6485),spawn=Vector3.new(5935,77,-6473)},
+            {name="Ship Officer",level=1325,quest="ShipQuest2",questIndex=2,mob=true,giver=Vector3.new(971,125,33246),spawn=Vector3.new(955,181,33332)},
+            {name="Ship Steward",level=1300,quest="ShipQuest2",questIndex=1,mob=true,giver=Vector3.new(971,125,33246),spawn=Vector3.new(944,130,33444)},
+            {name="Ship Engineer",level=1275,quest="ShipQuest1",questIndex=2,mob=true,giver=Vector3.new(1040,125,32911),spawn=Vector3.new(886,40,32801)},
+            {name="Ship Deckhand",level=1250,quest="ShipQuest1",questIndex=1,mob=true,giver=Vector3.new(1040,125,32911),spawn=Vector3.new(921,126,33088)},
+            {name="Lava Pirate",level=1200,quest="FireSideQuest",questIndex=2,mob=true,giver=Vector3.new(-5429,16,-5298),spawn=Vector3.new(-5251,55,-4774)},
+            {name="Magma Ninja",level=1175,quest="FireSideQuest",questIndex=1,mob=true,giver=Vector3.new(-5429,16,-5298),spawn=Vector3.new(-5462,130,-5836)},
+            {name="Horned Warrior",level=1125,quest="IceSideQuest",questIndex=2,mob=true,giver=Vector3.new(-6062,16,-4902),spawn=Vector3.new(-6293,91,-5503)},
+            {name="Lab Subordinate",level=1100,quest="IceSideQuest",questIndex=1,mob=true,giver=Vector3.new(-6062,16,-4902),spawn=Vector3.new(-5721,63,-4785)},
+            {name="Winter Warrior",level=1050,quest="SnowMountainQuest",questIndex=2,mob=true,giver=Vector3.new(607,401,-5371),spawn=Vector3.new(1234,457,-5174)},
+            {name="Snow Trooper",level=1000,quest="SnowMountainQuest",questIndex=1,mob=true,giver=Vector3.new(607,401,-5371),spawn=Vector3.new(535,433,-5485)},
+            {name="Vampire",level=975,quest="ZombieQuest",questIndex=2,mob=true,giver=Vector3.new(-5494,49,-795),spawn=Vector3.new(-5806,17,-1164)},
+            {name="Zombie",level=950,quest="ZombieQuest",questIndex=1,mob=true,giver=Vector3.new(-5494,49,-795),spawn=Vector3.new(-5536,101,-836)},
+            {name="Marine Captain",level=900,quest="MarineQuest3",questIndex=2,mob=true,giver=Vector3.new(-2441,73,-3218),spawn=Vector3.new(-2335,80,-3246)},
+            {name="Marine Lieutenant",level=875,quest="MarineQuest3",questIndex=1,mob=true,giver=Vector3.new(-2441,73,-3218),spawn=Vector3.new(-2489,85,-3152)},
+            {name="Factory Staff",level=800,quest="Area2Quest",questIndex=2,mob=true,giver=Vector3.new(636,73,918),spawn=Vector3.new(533,128,356)},
+            {name="Swan Pirate",level=775,quest="Area2Quest",questIndex=1,mob=true,giver=Vector3.new(636,73,918),spawn=Vector3.new(1065,138,1324)},
+            {name="Mercenary",level=725,quest="Area1Quest",questIndex=2,mob=true,giver=Vector3.new(-428,73,1836),spawn=Vector3.new(-865,122,1453)},
+            {name="Raider",level=700,quest="Area1Quest",questIndex=1,mob=true,giver=Vector3.new(-428,73,1836),spawn=Vector3.new(69,94,2430)}
         },
         bosses={
             {name="Tide Keeper",level=1475,quest="ForgottenQuest",giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3711,77,-11469)},
@@ -266,11 +286,39 @@ return function(H)
         H.connect(H.player.CharacterRemoving,H.restoreClip)
     end
     function H.fly(target,v,obj)
+        -- Cursed Ship is a separate streamed area. Use its regular entrance when crossing regions.
+        local _,currentRoot=H.char()
+        if currentRoot and H.active(v) then
+            local inside=currentRoot.Position.Z>25000
+            local goingInside=target.Z>25000
+            if inside~=goingInside then
+                local now=os.clock()
+                if s.lastEntrance and now-s.lastEntrance<8 then return false end
+                s.lastEntrance=now
+                local remote=H.remote()
+                if not remote then return false end
+                local entrance=goingInside and Vector3.new(923,127,32853) or Vector3.new(-6509,89,-133)
+                H.status("movement",goingInside and "Entering Cursed Ship" or "Leaving Cursed Ship")
+                local ok=pcall(function() remote:InvokeServer("requestEntrance",entrance) end)
+                if not ok then return false end
+                for _=1,24 do
+                    if not H.active(v) then return false end
+                    local _,root=H.char()
+                    if root and (root.Position.Z>25000)==goingInside then break end
+                    task.wait(0.25)
+                end
+                local _,root=H.char()
+                if not root or (root.Position.Z>25000)~=goingInside then
+                    H.status("movement","Ship entrance unconfirmed")
+                    return false
+                end
+            end
+        end
         H.ensureUnseated()
         local started,progress,best=os.clock(),os.clock(),math.huge
         local _,initial=H.char()
         while H.active(v) do
-            if s.priority=="Boss" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
+            if s.priority=="Level" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
             local _,r,h=H.char()
             if not r or r~=initial or not h or h.Health<=0 then return false end
             H.ensureUnseated()
@@ -353,7 +401,7 @@ return function(H)
         local function safe()
             if not H.active(v) or s.priority~=mode or not r.Parent or not root.Parent
                 or not obj:IsDescendantOf(H.world) or h.Health<=0 or enemyHum.Health<=0 then return false end
-            if (mode=="Boss" and H.bossSafetyNeeded()) or (mode=="Factory" and H.factorySafetyNeeded()) then H.updatePriority(); return false end
+            if (mode=="Level" and H.bossSafetyNeeded()) or (mode=="Factory" and H.factorySafetyNeeded()) then H.updatePriority(); return false end
             return true
         end
         if not s.boss.pose or s.boss.pose.h~=h or s.boss.pose.epoch~=v or s.boss.pose.target~=root then
@@ -425,7 +473,7 @@ return function(H)
     function H.attack(obj,root,v)
         if not H.active(v) then return false end
         H.ensureUnseated()
-        if s.priority=="Boss" or s.priority=="Factory" then return bossAttack(obj,root,v) end
+        if s.priority=="Level" or s.priority=="Factory" then return bossAttack(obj,root,v) end
         local ch,r,h=H.char()
         if not r or not h or h.Health<=0 then return false end
         local tool=ch:FindFirstChild(c.weapon)
@@ -439,7 +487,7 @@ return function(H)
         if (r.Position-p).Magnitude>7 then return H.fly(p+Vector3.new(0,0,4),v,obj) end
         local look=Vector3.new(p.X,r.Position.Y,p.Z)
         if (look-r.Position).Magnitude>0.1 then r.CFrame=CFrame.lookAt(r.Position,look) end
-        if s.priority=="Boss" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
+        if s.priority=="Level" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
         if H.active(v) then tool:Activate() end
         return true
     end
@@ -1150,17 +1198,17 @@ return function(H)
             if info~=exclude and (b.cooldowns[info.name] or 0)<=os.clock() then return info end
         end
     end
-    local function fallback(current)
-        local level=H.data("Level") or 0
-        if current and current.mob and level>=current.level then return current end
-        local first
+    local function selectQuest(live)
+        local level=tonumber(H.data("Level")) or 0
+        local best
         for _,info in ipairs(c.fallbackMobs) do
-            if level>=info.level and (b.cooldowns[info.name] or 0)<=os.clock() then
-                first=first or info
-                if H.enemy(info.name,info.alias) then return info end
-            end
+            if level>=info.level and (not best or info.level>best.level) then best=info end
         end
-        return first
+        for _,info in ipairs(live) do
+            if level>=info.level and (b.cooldowns[info.name] or 0)<=os.clock()
+                and (not best or info.level>best.level) then best=info end
+        end
+        return best
     end
     local function accept(info,v)
         H.status("boss","Flying to quest giver: "..info.name)
@@ -1169,7 +1217,7 @@ return function(H)
         if not H.active(v) then return false end
         if questState()==true then return match(info) end
         if not info.mob and not H.enemy(info.name,info.alias) then return false end
-        if info.mob and choose(scanAlive()) then return false end
+        if selectQuest(scanAlive())~=info then return false end
         local remote=H.remote()
         if not remote then H.status("boss","Quest remote unavailable"); return false end
         H.status("boss","Accepting: "..info.name)
@@ -1194,10 +1242,10 @@ return function(H)
                 local offsets={Vector3.new(0,8,0),Vector3.new(60,8,0),Vector3.new(0,8,60),Vector3.new(-60,8,0),Vector3.new(0,8,-60)}
                 if b.patrolMob~=info.name then b.patrolMob=info.name; b.patrolIndex=1 end
                 local point=info.spawn+offsets[b.patrolIndex or 1]
-                H.status("boss","Fallback: searching "..info.name.." | point "..(b.patrolIndex or 1))
+                H.status("boss","Quest farm: searching "..info.name.." | point "..(b.patrolIndex or 1))
                 if H.active(v) then H.fly(point,v) end
                 for _=1,6 do
-                    if not H.active(v) or choose(scanAlive()) then return end
+                    if not H.active(v) or selectQuest(scanAlive())~=info then return end
                     o,h,r=H.enemy(info.name,info.alias)
                     if o then break end
                     task.wait(0.25)
@@ -1209,17 +1257,17 @@ return function(H)
                 end
             else return end
         end
-        if info.mob then H.log("Fallback target acquired: "..o.Name) end
+        if info.mob then H.log("Quest target acquired: "..o.Name) end
         b.engaged=info
         b.lastEnemyPos=r.Position
         b.wait=nil
         local start=os.clock()
         local nextScan=0
-        while H.active(v) and s.priority=="Boss" do
+        while H.active(v) and s.priority=="Level" do
             if h.Health<=0 then
                 if info.mob then
                     s.counts.mobs+=1
-                    H.status("fallback","Fallback kills: "..s.counts.mobs)
+                    H.status("fallback","Mob kills: "..s.counts.mobs)
                 else
                     s.counts.bosses+=1; H.notify("Boss defeated",info.name)
                     b.cooldowns[info.name]=os.clock()+3; b.selected=nil; b.owned=nil
@@ -1227,18 +1275,19 @@ return function(H)
                 b.engaged=nil
                 return
             end
-            if info.mob and os.clock()>=nextScan then
-                nextScan=os.clock()+1
-                if choose(scanAlive()) then H.status("boss","Boss available; switching"); return end
+            if os.clock()>=nextScan then
+                nextScan=os.clock()+2
+                local best=selectQuest(scanAlive())
+                if best and best~=info and best.level>info.level then H.status("boss","Higher quest unlocked: "..best.name); return end
             end
             b.lastEnemyPos=r.Position
             if H.bossSafetyNeeded() then H.updatePriority(); return end
             if not o:IsDescendantOf(H.world) or not match(info) or os.clock()-start>180 then return end
-            H.status("boss",(info.mob and "Fallback: " or "Attacking ")..info.name); H.status("bossHP",string.format("%s HP: %.0f / %.0f",info.mob and "Mob" or "Boss",h.Health,h.MaxHealth))
+            H.status("boss",(info.mob and "Farming: " or "Attacking ")..info.name); H.status("bossHP",string.format("%s HP: %.0f / %.0f",info.mob and "Mob" or "Boss",h.Health,h.MaxHealth))
             H.attack(o,r,v); task.wait(0.03)
         end
     end
-    function H.bossStep(v)
+    function H.levelStep(v)
         local risk=H.bossRisk()
         if risk then H.status("boss",risk.." | boss paused"); return end
         if os.clock()<b.retryAt then return end
@@ -1246,15 +1295,16 @@ return function(H)
         local current
         if questState()==true then
             for _,info in ipairs(targets) do if match(info) then current=info; break end end
-            if not current then H.status("boss","Different quest active; preserved"); b.retryAt=os.clock()+2; return end
+            if not current then H.status("boss","Unrecognized quest active; preserved"); b.retryAt=os.clock()+2; return end
         end
-        local info
-        if current and not current.mob and H.enemy(current.name,current.alias) then
-            info=current
-        else
-            info=choose(live,current) or fallback(current)
+        local info=selectQuest(live)
+        H.status("fallback",info and ("Quest: "..info.name.." | Lv. "..info.level) or "No eligible quest")
+        H.status("farmLevel","Your level: "..tostring(H.data("Level") or "Unknown"))
+        if info and (b.cooldowns[info.name] or 0)>os.clock() then
+            H.status("boss","Quest retry pending: "..info.name)
+            b.retryAt=os.clock()+1
+            return
         end
-        H.status("fallback",info and info.mob and ("Fallback: "..info.name.." | Kills: "..s.counts.mobs) or "Fallback: standby")
         if not info then
             b.selected=nil
             H.status("boss","No eligible live boss visible; rescanning")
@@ -1286,7 +1336,7 @@ return function(H)
         if info.mob then
             local _,root=H.char()
             if root and (root.Position-info.giver).Magnitude>1800 then
-                H.status("boss","Returning to Forgotten Island: "..info.name)
+                H.status("boss","Returning to quest island: "..info.name)
                 if not H.fly(info.giver+Vector3.new(0,3,0),v) then return end
             end
         end
@@ -1702,7 +1752,7 @@ return function(H)
     function H.setMode(m)
         s.mode=s.mode==m and "None" or m
         if s.mode=="Chest" then s.lastExplore=os.clock() end
-        if s.mode~="Boss" then s.boss.selected=nil; s.boss.retryAt=0 end
+        if s.mode~="Level" then s.boss.selected=nil; s.boss.retryAt=0 end
         H.updatePriority()
     end
     function H.shutdown()
@@ -1732,7 +1782,7 @@ return function(H)
                 task.wait(1)
             end
         end)
-        local jobs={BossSafety=H.bossSafetyStep,FactorySafety=H.factorySafetyStep,Factory=H.factoryStep,Store=H.storeStep,Fruit=H.collectStep,Gacha=H.gachaStep,Boss=H.bossStep,Chest=H.chestStep,Explore=H.exploreStep}
+        local jobs={BossSafety=H.bossSafetyStep,FactorySafety=H.factorySafetyStep,Factory=H.factoryStep,Store=H.storeStep,Fruit=H.collectStep,Gacha=H.gachaStep,Level=H.levelStep,Chest=H.chestStep,Explore=H.exploreStep}
         task.spawn(function()
             while s.running do
                 local ok,e=pcall(function()
@@ -1776,7 +1826,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.18",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.19",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1826,19 +1876,19 @@ return function(H)
         end)
         wide("Clear Memory",function() s.memory={}; s.retries={} end)
         wide("Reset Route",function() H.generateRoute(); if s.priority=="Chest" or s.priority=="Explore" then s.epoch+=1; H.stop() end end)
-        heading("SECOND SEA BOSSES",red); mode("Boss","Auto Boss Quest")
+        heading("AUTO LEVEL / QUEST FARM",red); mode("Level","Auto Level / Quest Farm"); line("farmLevel","Your level: --")
         U.weapon=wide("Weapon: "..c.weapon,function()
             local seen,tools={},{}
             for o in pairs(H.inventory()) do if not H.fruitName(o) and not seen[o.Name] then seen[o.Name]=true; table.insert(tools,o.Name) end end
             table.sort(tools)
             if #tools>0 then local i=table.find(tools,c.weapon) or 0; c.weapon=tools[i%#tools+1] end
         end)
-        U.hoverHeight=wide("Boss hover: "..c.bossHoverHeight.." studs",function()
+        U.hoverHeight=wide("Farm hover: "..c.bossHoverHeight.." studs",function()
             local i=table.find(c.bossHoverHeights,c.bossHoverHeight) or 1
             c.bossHoverHeight=c.bossHoverHeights[i%#c.bossHoverHeights+1]
-            U.hoverHeight.Text="Boss hover: "..c.bossHoverHeight.." studs"
+            U.hoverHeight.Text="Farm hover: "..c.bossHoverHeight.." studs"
         end)
-        line("boss","Boss inactive",nil,35); line("bossScan","Alive: scanning",nil,60); line("fallback","Fallback: standby",nil,35); line("bossHP","Boss HP: --"); line("attackMode","M1: idle",nil,35); line("hover","Hover: idle",nil,35); line("playerHP","Player HP: --"); line("bossSafety","Boss safety: enabled",green,35)
+        line("boss","Quest farm inactive",nil,35); line("bossScan","Alive: scanning",nil,60); line("fallback","Quest: standby",nil,35); line("bossHP","Boss HP: --"); line("attackMode","M1: idle",nil,35); line("hover","Hover: idle",nil,35); line("playerHP","Player HP: --"); line("bossSafety","Combat safety: enabled",green,35)
         heading("STATISTICS",purple); line("movement","Inactive"); line("stats",""); line("route",""); line("memory","")
     end
     local function listRow(text,i)
@@ -1859,7 +1909,7 @@ return function(H)
         U.priority.Text="Priority: "..s.priority
         local _,_,hum=H.char()
         U.playerHP.Text=hum and string.format("Player HP: %.0f / %.0f",hum.Health,hum.MaxHealth) or "Player HP: --"
-        U.bossSafety.Text=s.boss.retreating and "Emergency retreat / HP recovery" or ("Boss safety: "..math.floor(c.bossRetreatHP*100).."% retreat / "..math.floor(c.bossResumeHP*100).."% resume")
+        U.bossSafety.Text=s.boss.retreating and "Emergency retreat / HP recovery" or ("Combat safety: "..math.floor(c.bossRetreatHP*100).."% retreat / "..math.floor(c.bossResumeHP*100).."% resume")
         U.factoryTimer.Text=f.active and (now<f.opens and "Opens in: "..H.fmt(f.opens-now) or "Raid estimate: "..H.fmt(f.deadline-now)) or (f.lastEnd and "Next Factory ~ "..H.fmt(c.factoryInterval-(now-f.lastEnd)) or "Next Factory: Unknown")
         U.fruitTimer.Text=s.lastFruit and "Next Fruit ~ "..H.fmt(c.fruitInterval-(now-s.lastFruit)) or "Next Fruit: Unknown"
         if s.lastFruit and now-s.lastFruit>=c.fruitInterval and not s.fruitAlerted then s.fruitAlerted=true; H.notify("Fruit timer","Expected spawn window") end
@@ -1910,6 +1960,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.18","Gacha dialog cleanup and farm return")
+    H.notify("Second Sea Hub V2.8.19","Automatic level-based quest farming")
 end
 end)()(H)
