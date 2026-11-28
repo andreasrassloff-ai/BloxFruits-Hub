@@ -12,3 +12,7 @@ Second Sea only. The previous 2.7 script exceeded the Luau local register limit.
 Priority: Factory > detected fruit > Gacha > selected Boss/Chest/Explore mode. No obstacle avoidance. Gacha off by default. Factory and fruit collection on by default. No exact server age available; client connection duration is a lower bound.
 
 **Development status:** untested in Roblox/Solara. Quest/Gacha interfaces and coordinates carried over from 2.7 are unverified; no guarantee of successful purchases, collection or damage. Chest cooldowns, fruit spawn timer, factory timer and prices are estimates. Roblox may prohibit executor usage and account sanctions are possible.
+
+### Boss safety hotfix
+
+Quest detection checks visible objective text across the HUD and prints candidate labels to F9 when verification fails. Boss combat pauses when a physical fruit is detected; at 70% HP it attempts a retreat to the quest giver, with a 95% HP start threshold. Emergency retreat supersedes normal priorities. Fruit classification and direct flight are not guaranteed; no invulnerability is provided.
