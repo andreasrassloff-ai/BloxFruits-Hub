@@ -5,5 +5,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.12","Forgotten Island fallback quest farming")
+    H.notify("Second Sea Hub V2.8.13","Anti-Seat protection during automated jobs")
 end
