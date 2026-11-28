@@ -85,11 +85,39 @@ return function(H)
         H.connect(H.player.CharacterRemoving,H.restoreClip)
     end
     function H.fly(target,v,obj)
+        -- Cursed Ship is a separate streamed area. Use its regular entrance when crossing regions.
+        local _,currentRoot=H.char()
+        if currentRoot and H.active(v) then
+            local inside=currentRoot.Position.Z>25000
+            local goingInside=target.Z>25000
+            if inside~=goingInside then
+                local now=os.clock()
+                if s.lastEntrance and now-s.lastEntrance<8 then return false end
+                s.lastEntrance=now
+                local remote=H.remote()
+                if not remote then return false end
+                local entrance=goingInside and Vector3.new(923,127,32853) or Vector3.new(-6509,89,-133)
+                H.status("movement",goingInside and "Entering Cursed Ship" or "Leaving Cursed Ship")
+                local ok=pcall(function() remote:InvokeServer("requestEntrance",entrance) end)
+                if not ok then return false end
+                for _=1,24 do
+                    if not H.active(v) then return false end
+                    local _,root=H.char()
+                    if root and (root.Position.Z>25000)==goingInside then break end
+                    task.wait(0.25)
+                end
+                local _,root=H.char()
+                if not root or (root.Position.Z>25000)~=goingInside then
+                    H.status("movement","Ship entrance unconfirmed")
+                    return false
+                end
+            end
+        end
         H.ensureUnseated()
         local started,progress,best=os.clock(),os.clock(),math.huge
         local _,initial=H.char()
         while H.active(v) do
-            if s.priority=="Boss" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
+            if s.priority=="Level" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
             local _,r,h=H.char()
             if not r or r~=initial or not h or h.Health<=0 then return false end
             H.ensureUnseated()
@@ -172,7 +200,7 @@ return function(H)
         local function safe()
             if not H.active(v) or s.priority~=mode or not r.Parent or not root.Parent
                 or not obj:IsDescendantOf(H.world) or h.Health<=0 or enemyHum.Health<=0 then return false end
-            if (mode=="Boss" and H.bossSafetyNeeded()) or (mode=="Factory" and H.factorySafetyNeeded()) then H.updatePriority(); return false end
+            if (mode=="Level" and H.bossSafetyNeeded()) or (mode=="Factory" and H.factorySafetyNeeded()) then H.updatePriority(); return false end
             return true
         end
         if not s.boss.pose or s.boss.pose.h~=h or s.boss.pose.epoch~=v or s.boss.pose.target~=root then
@@ -244,7 +272,7 @@ return function(H)
     function H.attack(obj,root,v)
         if not H.active(v) then return false end
         H.ensureUnseated()
-        if s.priority=="Boss" or s.priority=="Factory" then return bossAttack(obj,root,v) end
+        if s.priority=="Level" or s.priority=="Factory" then return bossAttack(obj,root,v) end
         local ch,r,h=H.char()
         if not r or not h or h.Health<=0 then return false end
         local tool=ch:FindFirstChild(c.weapon)
@@ -258,7 +286,7 @@ return function(H)
         if (r.Position-p).Magnitude>7 then return H.fly(p+Vector3.new(0,0,4),v,obj) end
         local look=Vector3.new(p.X,r.Position.Y,p.Z)
         if (look-r.Position).Magnitude>0.1 then r.CFrame=CFrame.lookAt(r.Position,look) end
-        if s.priority=="Boss" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
+        if s.priority=="Level" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
         if H.active(v) then tool:Activate() end
         return true
     end
