@@ -53,18 +53,36 @@ return function(H)
         if s.scanned and (not s.lastFruit or now-s.lastFruit>=c.fruitInterval-120) then s.lastFruit=now; s.fruitAlerted=false end
     end
     function H.startFruit()
+        local pending={}
         H.connect(H.world.DescendantAdded,function(o)
-            for _,delay in ipairs({0.2,1.5}) do
-                task.delay(delay,function()
-                    if not s.running then return end
-                    local p=o
-                    for _=1,6 do
-                        if not p or p==H.world then break end
-                        if p:IsA("Tool") or p:IsA("Model") then H.registerFruit(p) end
-                        p=p.Parent
-                    end
-                end)
+            if not s.running then return end
+            local p=o
+            for _=1,6 do
+                if not p or p==H.world then break end
+                if (p:IsA("Tool") or p:IsA("Model")) and H.fruitName(p) then
+                    pending[p]=os.clock()+0.3
+                end
+                p=p.Parent
             end
+        end)
+        task.spawn(function()
+            while s.running do
+                local now=os.clock()
+                local processed=0
+                for o,due in pairs(pending) do
+                    if due<=now then
+                        pending[o]=nil
+                        if o.Parent then
+                            local ok,err=pcall(H.registerFruit,o)
+                            if not ok then warn("[Fruit event]",err) end
+                        end
+                        processed+=1
+                        if processed>=50 then break end
+                    end
+                end
+                task.wait(0.3)
+            end
+            table.clear(pending)
         end)
     end
     function H.nearestFruit()
