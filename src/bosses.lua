@@ -42,7 +42,13 @@ return function(H)
                         or t:find("besieg",1,true) or t:find("töte",1,true)
                     local progress=t:match("%d+%s*/%s*%d+")~=nil
                     local named=tracked and (n:find("questtitle",1,true) or n:find("objective",1,true) or n=="title" or n=="description")
-                    if (objective and (tracked or progress)) or (tracked and progress) or named then
+                    local namedBoss=false
+                    if named then
+                        for _,info in ipairs(c.bosses) do
+                            if t:find(info.name:lower(),1,true) or (info.alias and t:find(info.alias:lower(),1,true)) then namedBoss=true; break end
+                        end
+                    end
+                    if (objective and (tracked or progress)) or (tracked and progress) or namedBoss then
                         if t:match("%S") then table.insert(texts,t); found=true end
                     end
                 end
