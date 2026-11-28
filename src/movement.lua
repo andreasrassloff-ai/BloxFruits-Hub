@@ -71,7 +71,6 @@ return function(H)
         H.connect(H.run.PreSimulation,H.ensureUnseated)
         H.connect(H.player.CharacterRemoving,H.restoreSeat)
         H.connect(H.run.PreSimulation,holdBossPose)
-        H.connect(H.run.RenderStepped,holdBossPose)
         H.connect(H.run.Stepped,function()
             if not s.running or not c.noClip then return end
             local ch=H.player.Character
