@@ -36,14 +36,27 @@ return function(H)
         for o,t in pairs(s.fruitRetries) do if t<=os.clock() or not o:IsDescendantOf(H.world) then s.fruitRetries[o]=nil end end
     end
     function H.scan()
-        local found={}
-        for _,o in ipairs(H.world:GetDescendants()) do
-            if o:IsA("Tool") or o:IsA("Model") then H.registerFruit(o) end
-            if isChest(o) then table.insert(found,o) end
-        end
-        s.chests=found
-        for o in pairs(s.fruits) do if not H.isFruit(o) then s.fruits[o]=nil; H.removeMarker(o) end end
-        s.scanned=true
+        if s.scanBusy or not s.running then return end
+        s.scanBusy=true
+        local ok,err=pcall(function()
+            local found={}
+            local scanChests=s.mode=="Chest" or s.mode=="Explore"
+            local objects=H.world:GetDescendants()
+            for i,o in ipairs(objects) do
+                if not s.running then return end
+                if o.Parent then
+                    if o:IsA("Tool") or o:IsA("Model") then H.registerFruit(o) end
+                    if scanChests and isChest(o) then table.insert(found,o) end
+                end
+                if i%250==0 then task.wait() end
+            end
+            if not s.running then return end
+            if scanChests then s.chests=found end
+            for o in pairs(s.fruits) do if not H.isFruit(o) then s.fruits[o]=nil; H.removeMarker(o) end end
+            s.scanned=true
+        end)
+        s.scanBusy=false
+        if not ok then error(err) end
     end
     function H.bestChest()
         local _,r=H.char()
