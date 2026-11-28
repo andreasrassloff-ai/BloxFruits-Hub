@@ -56,10 +56,88 @@ return function(H)
         end
         return false
     end
+    local function numeric(value)
+        if type(value)=="string" then value=value:gsub(",",""):gsub("%s","") end
+        local n=tonumber(value)
+        if n and n==n and n<math.huge then return n end
+    end
+    local function readValue(o)
+        if not o then return end
+        if o:IsA("ValueBase") then return numeric(o.Value) end
+        return numeric(o:GetAttribute("Value"))
+    end
+    local function validLevel(n)
+        return n and n>=1 and n<=100000 and n%1==0 and n or nil
+    end
+    local function reportLevel(n,source)
+        if n and (s.levelSource~=source or s.lastReportedLevel~=n) then
+            s.levelSource=source
+            s.lastReportedLevel=n
+            H.log("Player level: "..n.." ["..source.."]")
+        end
+        return n
+    end
+    local hudAt=-math.huge
+    local hudLevel,hudSource
+    local function readLevelHUD()
+        if os.clock()-hudAt<1 then return hudLevel,hudSource end
+        hudAt=os.clock(); hudLevel=nil; hudSource=nil
+        local candidates={}
+        for _,o in ipairs(H.pg:GetDescendants()) do
+            if (o:IsA("TextLabel") or o:IsA("TextButton")) and (not H.ui or not H.ui.gui or not o:IsDescendantOf(H.ui.gui)) then
+                local p=o
+                local shown,allowed,main=true,true,false
+                while p and p~=H.pg do
+                    local name=H.norm(p.Name)
+                    if (p:IsA("GuiObject") and not p.Visible) or (p:IsA("ScreenGui") and not p.Enabled) then shown=false end
+                    if name:find("quest",1,true) or name:find("enemy",1,true) or name:find("boss",1,true)
+                        or name:find("dialog",1,true) or name:find("shop",1,true) or name:find("gacha",1,true)
+                        or name:find("notification",1,true) or name:find("playerlist",1,true) or name:find("leaderboard",1,true)
+                        or name:find("target",1,true) then allowed=false end
+                    if name=="main" or name=="hud" or name=="mainui" or name=="playerhud" or name=="playerstats" then main=true end
+                    p=p.Parent
+                end
+                if shown and allowed and main then
+                    local t=o.Text:lower():gsub("<[^>]*>",""):gsub(",","")
+                    local n=validLevel(numeric(t:match("^%s*lv%.?%s*[:%.]?%s*(%d+)%s*$") or t:match("^%s*level%s*[:%.]?%s*(%d+)%s*$") or t:match("^%s*stufe%s*[:%.]?%s*(%d+)%s*$")))
+                    if not n and (H.norm(o.Name)=="level" or H.norm(o.Name)=="playerlevel") then
+                        n=validLevel(numeric(t:match("^%s*(%d+)%s*$")))
+                    end
+                    if n then candidates[n]=o:GetFullName() end
+                end
+            end
+        end
+        local n,path=next(candidates)
+        if n and not next(candidates,n) then hudLevel=n; hudSource="HUD: "..path end
+        return hudLevel,hudSource
+    end
     function H.data(n)
-        local d=H.player:FindFirstChild("Data")
+        local player=H.player
+        local d=player:FindFirstChild("Data")
         local v=d and d:FindFirstChild(n)
-        return v and tonumber(v.Value)
+        local value=readValue(v)
+        if n~="Level" then return value end
+        if validLevel(value) then return reportLevel(value,"Data.Level") end
+        for _,root in ipairs({d or player,player}) do
+            local attribute=validLevel(numeric(root:GetAttribute("Level")))
+            if attribute then return reportLevel(attribute,root.Name.." attribute Level") end
+        end
+        for _,name in ipairs({"Data","leaderstats","Stats","PlayerData","Profile"}) do
+            local root=player:FindFirstChild(name)
+            if root then
+                local o=root:FindFirstChild("Level") or root:FindFirstChild("Level",true)
+                local lv=validLevel(readValue(o))
+                if lv then return reportLevel(lv,o:GetFullName()) end
+                lv=validLevel(numeric(root:GetAttribute("Level")))
+                if lv then return reportLevel(lv,name.." attribute Level") end
+            end
+        end
+        local direct=validLevel(readValue(player:FindFirstChild("Level")))
+        if direct then return reportLevel(direct,"Player.Level") end
+        local lv,source=readLevelHUD()
+        if lv then return reportLevel(lv,source) end
+        s.levelSource=nil
+        return nil
     end
     function H.price()
         local lv=H.data("Level")
