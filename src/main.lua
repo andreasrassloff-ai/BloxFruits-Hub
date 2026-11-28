@@ -5,5 +5,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.9","Shared Factory and boss combat")
+    H.notify("Second Sea Hub V2.8.10","Automatic Gacha dialog fallback")
 end
