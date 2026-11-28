@@ -34,7 +34,7 @@ return function(H)
             while s.running do
                 local ok,e=pcall(H.scan)
                 if not ok then warn("[Scanner]",e) end
-                task.wait(3)
+                task.wait(6)
             end
         end)
         task.spawn(function()
