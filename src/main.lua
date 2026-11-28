@@ -5,5 +5,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.19","Automatic level-based quest farming")
+    H.notify("Second Sea Hub V2.8.20","Gacha result close before storage")
 end
