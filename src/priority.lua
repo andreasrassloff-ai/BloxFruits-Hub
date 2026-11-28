@@ -5,6 +5,7 @@ return function(H)
         if H.bossSafetyNeeded() then wanted="BossSafety"
         elseif H.factorySafetyNeeded() then wanted="FactorySafety"
         elseif c.factory and s.factory.active then wanted="Factory"
+        elseif s.gacha.busy and c.gacha then wanted="Gacha"
         elseif H.storeReady() then wanted="Store"
         elseif c.collect and H.nearestFruit() then wanted="Fruit"
         elseif H.gachaReady() then wanted="Gacha" end
