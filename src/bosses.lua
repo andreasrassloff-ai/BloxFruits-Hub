@@ -22,7 +22,8 @@ return function(H)
             local n=H.norm(o.Name)
             if n:find("dialog",1,true) or n:find("prompt",1,true)
                 or n:find("questoffer",1,true) or n:find("questselection",1,true)
-                or n:find("notification",1,true) or n:find("chat",1,true) then
+                or n:find("notification",1,true) or n:find("chat",1,true)
+                or n:find("gacha",1,true) or n:find("zioles",1,true) then
                 return false,false
             end
             if n:find("quest",1,true) or n:find("objective",1,true) then tracked=true end
@@ -304,6 +305,13 @@ return function(H)
             b.owned=nil; b.wait=nil; b.selected=nil
         end
         b.selected=info
+        if info.mob then
+            local _,root=H.char()
+            if root and (root.Position-info.giver).Magnitude>1800 then
+                H.status("boss","Returning to Forgotten Island: "..info.name)
+                if not H.fly(info.giver+Vector3.new(0,3,0),v) then return end
+            end
+        end
         if not match(info) and not accept(info,v) then
             if H.active(v) then b.cooldowns[info.name]=os.clock()+10; b.selected=nil; b.retryAt=os.clock()+0.5 end
             return
