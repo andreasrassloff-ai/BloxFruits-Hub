@@ -15,8 +15,8 @@ return function(H)
         cafePos=Vector3.new(-385.25,73.05,297.39),
         chestTypes={Diamond={rank=3,cd=720},Gold={rank=2,cd=360},Silver={rank=1,cd=180},Unknown={rank=0,cd=720}},
         fallbackMobs={
-            {name="Water Fighter",level=1450,quest="ForgottenQuest",questIndex=2,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3056,240,-10145)},
-            {name="Sea Soldier",level=1425,quest="ForgottenQuest",questIndex=1,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3056,240,-10145)}
+            {name="Water Fighter",level=1450,quest="ForgottenQuest",questIndex=2,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3263,299,-10553)},
+            {name="Sea Soldier",level=1425,quest="ForgottenQuest",questIndex=1,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3185,59,-9664)}
         },
         bosses={
             {name="Tide Keeper",level=1475,quest="ForgottenQuest",giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3711,77,-11469)},
@@ -128,14 +128,28 @@ return function(H)
     function H.enemy(name,alias)
         local f=H.world:FindFirstChild("Enemies")
         if not f then return end
-        for _,o in ipairs(f:GetChildren()) do
-            local n=o.Name:gsub("%s*%[.*",""):gsub("%s+$",""):lower()
-            if o:IsA("Model") and (n==name:lower() or (alias and n==alias:lower())) then
-                local h=o:FindFirstChildOfClass("Humanoid")
-                local r=H.part(o)
-                if h and r and h.Health>0 then return o,h,r end
+        local _,playerRoot=H.char()
+        local best,bestHum,bestRoot,bestDistance
+        local function normalized(n)
+            return tostring(n):lower():gsub("%b[]",""):gsub("%b()",""):gsub("%s+lv%.?%s*%d+.*$",""):gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
+        end
+        local wanted,alternate=normalized(name),alias and normalized(alias)
+        for _,o in ipairs(f:GetDescendants()) do
+            if o:IsA("Model") then
+                local n=normalized(o.Name)
+                if n==wanted or n==wanted.."s" or (alternate and (n==alternate or n==alternate.."s")) then
+                    local h=o:FindFirstChildOfClass("Humanoid")
+                    local r=H.part(o)
+                    if h and r and h.Health>0 then
+                        local d=playerRoot and (playerRoot.Position-r.Position).Magnitude or 0
+                        if not bestDistance or d<bestDistance then
+                            best,bestHum,bestRoot,bestDistance=o,h,r,d
+                        end
+                    end
+                end
             end
         end
+        return best,bestHum,bestRoot
     end
     function H.status(key,msg)
         if H.ui and H.ui[key] then H.ui[key].Text=msg end
@@ -942,13 +956,26 @@ return function(H)
         local o,h,r=H.enemy(info.name,info.alias)
         if not o then
             if info.mob then
-                H.status("boss","Fallback: locating "..info.name)
-                local _,playerRoot=H.char()
-                if playerRoot and (playerRoot.Position-info.giver).Magnitude>80 then H.fly(info.giver+Vector3.new(0,3,0),v) end
-                b.retryAt=os.clock()+1
-            end
-            return
+                -- Travel to the mob area, not back to the quest NPC.
+                local offsets={Vector3.new(0,8,0),Vector3.new(60,8,0),Vector3.new(0,8,60),Vector3.new(-60,8,0),Vector3.new(0,8,-60)}
+                if b.patrolMob~=info.name then b.patrolMob=info.name; b.patrolIndex=1 end
+                local point=info.spawn+offsets[b.patrolIndex or 1]
+                H.status("boss","Fallback: searching "..info.name.." | point "..(b.patrolIndex or 1))
+                if H.active(v) then H.fly(point,v) end
+                for _=1,6 do
+                    if not H.active(v) or choose(scanAlive()) then return end
+                    o,h,r=H.enemy(info.name,info.alias)
+                    if o then break end
+                    task.wait(0.25)
+                end
+                if not o then
+                    b.patrolIndex=(b.patrolIndex or 1)%#offsets+1
+                    b.retryAt=os.clock()+0.5
+                    return
+                end
+            else return end
         end
+        if info.mob then H.log("Fallback target acquired: "..o.Name) end
         b.engaged=info
         b.lastEnemyPos=r.Position
         b.wait=nil
@@ -1448,7 +1475,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.13",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.14",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1581,6 +1608,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.13","Anti-Seat protection during automated jobs")
+    H.notify("Second Sea Hub V2.8.14","Forgotten Island mob spawn search")
 end
 end)()(H)
