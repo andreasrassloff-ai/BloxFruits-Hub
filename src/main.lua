@@ -5,5 +5,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.7","Face-down horizontal boss hover")
+    H.notify("Second Sea Hub V2.8.8","Persistent face-down hover / M1 diagnostics")
 end
