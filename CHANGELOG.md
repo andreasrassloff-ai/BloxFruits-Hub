@@ -30,3 +30,6 @@
 
 ### 2.8.6
 - Follow the boss overhead every heartbeat, even if a weapon is missing. Fixed configurable 6/10/14/18 stud height, default 10. Add measured hover position diagnostics. HP protection and priority checks retained. No range modification; live behavior untested.
+
+### 2.8.7
+- Face down in a horizontal hover directly above the boss; continue existing M1 loop. Temporarily disable humanoid AutoRotate, restore upright pose on fight exit and priority changes. Existing HP guard remains active. Live behavior untested.
