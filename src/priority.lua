@@ -2,7 +2,8 @@ return function(H)
     local s,c=H.state,H.config
     function H.updatePriority()
         local wanted=s.mode
-        if c.factory and s.factory.active then wanted="Factory"
+        if H.bossSafetyNeeded() then wanted="BossSafety"
+        elseif c.factory and s.factory.active then wanted="Factory"
         elseif c.collect and H.nearestFruit() then wanted="Fruit"
         elseif H.gachaReady() then wanted="Gacha" end
         if wanted~=s.priority then
@@ -42,7 +43,7 @@ return function(H)
                 task.wait(1)
             end
         end)
-        local jobs={Factory=H.factoryStep,Fruit=H.collectStep,Gacha=H.gachaStep,Boss=H.bossStep,Chest=H.chestStep,Explore=H.exploreStep}
+        local jobs={BossSafety=H.bossSafetyStep,Factory=H.factoryStep,Fruit=H.collectStep,Gacha=H.gachaStep,Boss=H.bossStep,Chest=H.chestStep,Explore=H.exploreStep}
         task.spawn(function()
             while s.running do
                 local ok,e=pcall(function()
