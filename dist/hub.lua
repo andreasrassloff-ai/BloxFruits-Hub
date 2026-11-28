@@ -490,6 +490,7 @@ return function(H)
     end
     function H.storeReady()
         if not c.autoStore then return false end
+        if s.storeBusy then return true end
         for o in pairs(H.inventory()) do
             if physical(o) and (storeRetry[o] or 0)<=os.clock() then return true end
         end
@@ -518,9 +519,9 @@ return function(H)
         local fruit=t:find("fruit",1,true) or t:find("frucht",1,true)
         local storage=t:find("stor",1,true) or t:find("lager",1,true)
         local limit=t:find("maximum",1,true) or t:find("capacity",1,true) or t:find("limit",1,true)
-            or t:find("full",1,true) or t:find("already",1,true) or t:find("any more",1,true)
-            or t:find("anymore",1,true) or t:find("no more",1,true) or t:find("another",1,true)
-            or t:find("only store",1,true) or t:find("mehr",1,true) or t:find("bereits",1,true) or t:find("voll",1,true)
+            or t:find("full",1,true) or t:find("already have",1,true) or t:find("already own",1,true) or t:find("any more",1,true)
+            or t:find("anymore",1,true) or t:find("no more",1,true) or t:find("cannot store another",1,true) or t:find("can't store another",1,true)
+            or t:find("only store",1,true) or t:find("nicht mehr",1,true) or t:find("bereits vorhanden",1,true) or t:find("voll",1,true)
         return fruit~=nil and storage~=nil and limit~=nil
     end
     local function capacityResponse(value,depth,seen)
@@ -601,7 +602,7 @@ return function(H)
         elseif H.owned(o) and h.Parent then pcall(function() h:UnequipTools() end) end
         return clicked and not H.owned(o)
     end
-    function H.storeStep(v)
+    local function runStore(v)
         if not H.active(v) or not c.autoStore then return end
         local o
         for candidate in pairs(H.inventory()) do
@@ -639,6 +640,13 @@ return function(H)
                 else H.status("store","Drop unconfirmed; keeping fruit"); storeRetry[o]=os.clock()+120 end
             else H.status("store","Storage full; keeping fruit") end
         else H.status("store","Store unconfirmed; keeping fruit"); warn("[Fruit store] No explicit storage-limit message") end
+    end
+    function H.storeStep(v)
+        if s.storeBusy then return end
+        s.storeBusy=true
+        local ok,err=pcall(runStore,v)
+        s.storeBusy=false
+        if not ok then H.status("store","Store error; keeping fruit"); warn("[Fruit store]",err) end
     end
     local function ignoreDropped(o)
         if dropped[o] then return true end
