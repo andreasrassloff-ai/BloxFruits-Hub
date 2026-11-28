@@ -24,7 +24,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.16",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.17",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -56,7 +56,7 @@ return function(H)
         line("factoryTimer","Next Factory: Unknown",gold); line("factory","Waiting for announcement"); line("coreHP","Core HP: --")
         line("factoryAttack","Core M1: idle",nil,35); line("factoryHover","Core hover: idle",nil,35)
         wide("Confirm Factory End",function() s.factory.lastEnd=os.clock() end)
-        heading("FRUITS",green); setting("collect","Auto Collect Fruit"); line("collect","Waiting for fruit"); line("fruitCount","Detected: 0"); line("fruitTimer","Next Fruit: Unknown",gold)
+        heading("FRUITS",green); setting("collect","Auto Collect Fruit"); setting("autoStore","Auto Store Fruit"); setting("dropFull","Drop if Storage Full"); line("store","Store: idle",nil,35); line("storeStats","Stored: 0 | Dropped: 0"); line("collect","Waiting for fruit"); line("fruitCount","Detected: 0"); line("fruitTimer","Next Fruit: Unknown",gold)
         setting("alerts","Alerts"); setting("esp","Fruit ESP",function() for o in pairs(s.fruits) do if c.esp then H.marker(o) else H.removeMarker(o) end end end)
         wide("Confirm Fruit Spawn",function() s.lastFruit=os.clock(); s.fruitAlerted=false end)
         U.interval=wide("Spawn interval",function() c.fruitInterval=c.fruitInterval==2700 and 3600 or 2700; s.fruitAlerted=false end)
@@ -128,6 +128,7 @@ return function(H)
             local marker=s.markers[o]
             if marker and marker:FindFirstChild("Info") then local d=H.distance(o); marker.Info.Text=x.name.."\n"..(d==math.huge and "Unknown" or math.floor(d).." studs") end
         end
+        U.storeStats.Text="Stored: "..s.counts.stored.." | Dropped: "..s.counts.dropped
         U.fruitCount.Text="Detected: "..n.." | Collected: "..s.counts.collected.." | Total: "..s.counts.fruits
         if s.minimized then return end
         local scroll=U.list.CanvasPosition
