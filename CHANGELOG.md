@@ -72,3 +72,6 @@
 
 ### 2.8.20
 - Detect newly displayed roll result overlays in addition to NPC dialogue; wait for late reveal animation and attempt recognized close/continue buttons. Keep Gacha job busy through cleanup so Auto Store follows. If cleanup remains unconfirmed after bounded attempts, allow storage to try rather than block indefinitely. UI layout and input support untested live.
+
+### 2.8.21
+- Read level independently of active farm job; support local player Data, attributes, named stat containers and unambiguous own HUD level. Show source and wait rather than guessing when unavailable. Live verification pending.
