@@ -63,3 +63,6 @@
 
 ### 2.8.17
 - Auto Store for identifiable physical fruit tools; separate Drop if Storage Full toggle. Store job runs after safety and Factory, before fruit pickup and Gacha. Drop only after explicit storage-limit text and recognition of fruit action menu; never select Eat. Suppress recollection near a dropped fruit. Storage and drop APIs/UI are unverified in live play. Ambiguous failures keep the fruit.
+
+### 2.8.18
+- Attempt to close recognized Gacha dialog after purchase/cooldown, before releasing Gacha job priority to auto storage or farming. Ignore Gacha UI in quest detection. Explicit Forgotten Island return for fallback quest from distant areas. Synchronize prior store busy guard into bundle. Second Sea only; actual UI and travel untested.
