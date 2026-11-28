@@ -27,3 +27,6 @@
 ### 2.8.5
 - Boss hover follows target with adaptive 6/4/3-stud heights.
 - Try Tool activation and alternative M1 input methods if boss HP does not decrease. Preserve 40% HP retreat and 95% recovery. No server-side range modification or guaranteed damage.
+
+### 2.8.6
+- Follow the boss overhead every heartbeat, even if a weapon is missing. Fixed configurable 6/10/14/18 stud height, default 10. Add measured hover position diagnostics. HP protection and priority checks retained. No range modification; live behavior untested.
