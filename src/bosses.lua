@@ -211,13 +211,26 @@ return function(H)
         local o,h,r=H.enemy(info.name,info.alias)
         if not o then
             if info.mob then
-                H.status("boss","Fallback: locating "..info.name)
-                local _,playerRoot=H.char()
-                if playerRoot and (playerRoot.Position-info.giver).Magnitude>80 then H.fly(info.giver+Vector3.new(0,3,0),v) end
-                b.retryAt=os.clock()+1
-            end
-            return
+                -- Travel to the mob area, not back to the quest NPC.
+                local offsets={Vector3.new(0,8,0),Vector3.new(60,8,0),Vector3.new(0,8,60),Vector3.new(-60,8,0),Vector3.new(0,8,-60)}
+                if b.patrolMob~=info.name then b.patrolMob=info.name; b.patrolIndex=1 end
+                local point=info.spawn+offsets[b.patrolIndex or 1]
+                H.status("boss","Fallback: searching "..info.name.." | point "..(b.patrolIndex or 1))
+                if H.active(v) then H.fly(point,v) end
+                for _=1,6 do
+                    if not H.active(v) or choose(scanAlive()) then return end
+                    o,h,r=H.enemy(info.name,info.alias)
+                    if o then break end
+                    task.wait(0.25)
+                end
+                if not o then
+                    b.patrolIndex=(b.patrolIndex or 1)%#offsets+1
+                    b.retryAt=os.clock()+0.5
+                    return
+                end
+            else return end
         end
+        if info.mob then H.log("Fallback target acquired: "..o.Name) end
         b.engaged=info
         b.lastEnemyPos=r.Position
         b.wait=nil
