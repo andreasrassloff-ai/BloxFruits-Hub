@@ -51,3 +51,6 @@
 
 ### 2.8.13
 - Disable local Humanoid Seated state during active jobs; automatically stand up if seated, check before flight and combat. Restore original state setting when idle, character changes or shutdown. Does not modify map seats. Live behavior untested.
+
+### 2.8.14
+- Separate Forgotten Island mob spawn coordinates from quest giver (community reference, not verified in live game). Search around the mob spawn if not currently replicated. Select nearest live matching enemy, including nested enemy models. Retain quest matching, boss priority, and HP safety.
