@@ -84,19 +84,39 @@ return function(H)
         return (b and o:IsDescendantOf(b)) or (ch and o:IsDescendantOf(ch)) or false
     end
     function H.active(v) return s.running and s.epoch==v and s.priority~="None" end
+    -- Share an enemy index across all target lookups instead of traversing
+    -- every enemy's descendants once for each boss name.
+    local enemyIndex={}
+    local enemyFolder
+    local enemyIndexAt=-math.huge
+    local function normalized(n)
+        return tostring(n):lower():gsub("%b[]",""):gsub("%b()",""):gsub("%s+lv%.?%s*%d+.*$",""):gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
+    end
+    local function refreshEnemies(folder)
+        if folder==enemyFolder and os.clock()-enemyIndexAt<1 then return end
+        enemyFolder=folder
+        enemyIndexAt=os.clock()
+        enemyIndex={}
+        for _,o in ipairs(folder:GetDescendants()) do
+            if o:IsA("Model") and o:FindFirstChildOfClass("Humanoid") then
+                local key=normalized(o.Name)
+                local list=enemyIndex[key]
+                if not list then list={}; enemyIndex[key]=list end
+                table.insert(list,o)
+            end
+        end
+    end
     function H.enemy(name,alias)
-        local f=H.world:FindFirstChild("Enemies")
-        if not f then return end
+        local folder=H.world:FindFirstChild("Enemies")
+        if not folder then return end
+        refreshEnemies(folder)
         local _,playerRoot=H.char()
         local best,bestHum,bestRoot,bestDistance
-        local function normalized(n)
-            return tostring(n):lower():gsub("%b[]",""):gsub("%b()",""):gsub("%s+lv%.?%s*%d+.*$",""):gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
-        end
-        local wanted,alternate=normalized(name),alias and normalized(alias)
-        for _,o in ipairs(f:GetDescendants()) do
-            if o:IsA("Model") then
-                local n=normalized(o.Name)
-                if n==wanted or n==wanted.."s" or (alternate and (n==alternate or n==alternate.."s")) then
+        local keys={normalized(name),normalized(name).."s"}
+        if alias then table.insert(keys,normalized(alias)); table.insert(keys,normalized(alias).."s") end
+        for _,key in ipairs(keys) do
+            for _,o in ipairs(enemyIndex[key] or {}) do
+                if o:IsDescendantOf(folder) then
                     local h=o:FindFirstChildOfClass("Humanoid")
                     local r=H.part(o)
                     if h and r and h.Health>0 then
