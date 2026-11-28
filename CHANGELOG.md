@@ -45,3 +45,6 @@
 
 ### 2.8.11
 - Scan configured eligible bosses for live models; never choose an absent boss just as fallback. Switch recognized boss quests when the current target is absent and another is visible; preserve unrelated quests. Rescan after two seconds if none are visible. Client streaming can hide distant bosses; no global spawn guarantee. Existing combat, safety and Gacha retained.
+
+### 2.8.12
+- Forgotten Island fallback farming when no eligible visible boss is available: Water Fighter (1450, quest 2) or Sea Soldier (1425, quest 1). Recognize plural quest targets, track mob kills separately, rescan bosses during mob combat and switch quests. Keep existing HP protection and priority order. NPC quest indices and actual client streaming behavior untested; use existing island quest giver coordinates for approach.
