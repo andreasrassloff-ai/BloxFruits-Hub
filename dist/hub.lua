@@ -863,7 +863,7 @@ return function(H)
             x.o.Text=x.title..(on and ": ON" or ": OFF")
             x.o.BackgroundColor3=on and Color3.fromRGB(35,85,55) or Color3.fromRGB(42,40,58)
         end
-        U.speed.Text="Speed: "..c.speed; U.weapon.Text="Weapon: "..c.weapon; U.interval.Text="Spawn interval: "..c.fruitInterval/60.." min"
+        U.speed.Text="Speed: "..c.speed; U.weapon.Text="Weapon: "..c.weapon; U.interval.Text="Spawn interval: "..(c.fruitInterval / 60) .. " min"
         local connected=H.world.DistributedGameTime
         U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
         U.priority.Text="Priority: "..s.priority
