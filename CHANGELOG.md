@@ -54,3 +54,6 @@
 
 ### 2.8.14
 - Separate Forgotten Island mob spawn coordinates from quest giver (community reference, not verified in live game). Search around the mob spawn if not currently replicated. Select nearest live matching enemy, including nested enemy models. Retain quest matching, boss priority, and HP safety.
+
+### 2.8.15
+- Replace the 10-stud hover option with 8 studs; default remains 6.
