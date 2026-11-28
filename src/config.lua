@@ -1,6 +1,6 @@
 return function(H)
     H.config = {
-        placeId=4442272183, speed=120, speeds={60,80,120,180,240,320},
+        placeId=4442272183, thirdPlaceId=7449423635, sea=game.PlaceId==7449423635 and 3 or 2, speed=120, speeds={60,80,120,180,240,320},
         factory=true, collect=true, autoStore=true, dropFull=true, gacha=false, noClip=false, esp=true,
         alerts=true, highValue=true, fullMap=true, weapon="Electric Claw",
         bossRetreatHP=0.40, bossResumeHP=0.95, bossRetreatDistance=180,
@@ -43,6 +43,53 @@ return function(H)
             {name="Diamond",level=750,quest="Area1Quest",giver=Vector3.new(-427,73,1835),spawn=Vector3.new(-1569,199,-31)}
         }
     }
+    if H.config.sea==3 then
+        local c=H.config
+        c.cafePos=Vector3.new(-12471,375,-7552)
+        c.factoryPos=Vector3.new(-5036,315,-3179)
+        c.factoryInterval=4500
+        c.fallbackMobs={
+            {name="Skull Slayer",level=2575,quest="TikiQuest3",questIndex=2,mob=true,giver=Vector3.new(-16665,105,1580),spawn=Vector3.new(-16855,122,1478)},
+            {name="Serpent Hunter",level=2550,quest="TikiQuest3",questIndex=1,mob=true,giver=Vector3.new(-16665,105,1580),spawn=Vector3.new(-16521,106,1489)},
+            {name="Isle Champion",level=2525,quest="TikiQuest2",questIndex=2,mob=true,giver=Vector3.new(-16542,56,1044),spawn=Vector3.new(-16849,22,1041)},
+            {name="Sun-kissed Warrior",level=2500,quest="TikiQuest2",questIndex=1,mob=true,giver=Vector3.new(-16542,56,1044),spawn=Vector3.new(-16542,106,1044)},
+            {name="Island Boy",level=2475,quest="TikiQuest1",questIndex=2,mob=true,giver=Vector3.new(-16550,56,-180),spawn=Vector3.new(-16912,12,-133)},
+            {name="Isle Outlaw",level=2450,quest="TikiQuest1",questIndex=1,mob=true,giver=Vector3.new(-16550,56,-180),spawn=Vector3.new(-16163,12,-96)},
+            {name="Snow Demon",level=2425,quest="CandyQuest1",questIndex=2,mob=true,giver=Vector3.new(-1149,14,-14446),spawn=Vector3.new(-916,17,-14639)},
+            {name="Candy Pirate",level=2400,quest="CandyQuest1",questIndex=1,mob=true,giver=Vector3.new(-1149,14,-14446),spawn=Vector3.new(-1438,17,-14386)},
+            {name="Candy Rebel",level=2375,quest="ChocQuest2",questIndex=2,mob=true,giver=Vector3.new(151,24,-12775),spawn=Vector3.new(48,26,-13029)},
+            {name="Sweet Thief",level=2350,quest="ChocQuest2",questIndex=1,mob=true,giver=Vector3.new(151,24,-12775),spawn=Vector3.new(-140,26,-12652)},
+            {name="Chocolate Bar Battler",level=2325,quest="ChocQuest1",questIndex=2,mob=true,giver=Vector3.new(232,24,-12200),spawn=Vector3.new(701,26,-12708)},
+            {name="Cocoa Warrior",level=2300,quest="ChocQuest1",questIndex=1,mob=true,giver=Vector3.new(232,24,-12200),spawn=Vector3.new(168,26,-12239)},
+            {name="Head Baker",level=2275,quest="CakeQuest2",questIndex=2,mob=true,giver=Vector3.new(-1928,38,-12841),spawn=Vector3.new(-2252,52,-13033)},
+            {name="Baking Staff",level=2250,quest="CakeQuest2",questIndex=1,mob=true,giver=Vector3.new(-1928,38,-12841),spawn=Vector3.new(-1980,37,-12984)},
+            {name="Cake Guard",level=2225,quest="CakeQuest1",questIndex=2,mob=true,giver=Vector3.new(-2022,37,-12031),spawn=Vector3.new(-1418,37,-12256)},
+            {name="Cookie Crafter",level=2200,quest="CakeQuest1",questIndex=1,mob=true,giver=Vector3.new(-2022,37,-12031),spawn=Vector3.new(-2322,37,-12217)},
+            {name="Ice Cream Commander",level=2150,quest="IceCreamIslandQuest",questIndex=2,mob=true,giver=Vector3.new(-819,65,-10967),spawn=Vector3.new(-790,209,-11010)},
+            {name="Ice Cream Chef",level=2125,quest="IceCreamIslandQuest",questIndex=1,mob=true,giver=Vector3.new(-819,65,-10967),spawn=Vector3.new(-790,209,-11010)},
+            {name="Peanut President",level=2100,quest="NutsIslandQuest",questIndex=2,mob=true,giver=Vector3.new(-2106,37,-10196),spawn=Vector3.new(-2151,122,-10359)},
+            {name="Peanut Scout",level=2075,quest="NutsIslandQuest",questIndex=1,mob=true,giver=Vector3.new(-2106,37,-10196),spawn=Vector3.new(-2151,122,-10359)},
+            {name="Posessed Mummy",level=2050,quest="HauntedQuest2",questIndex=2,mob=true,giver=Vector3.new(-9517,178,6078),spawn=Vector3.new(-9546,70,6340)},
+            {name="Demonic Soul",level=2025,quest="HauntedQuest2",questIndex=1,mob=true,giver=Vector3.new(-9517,178,6078),spawn=Vector3.new(-9712,205,6193)},
+            {name="Living Zombie",level=2000,quest="HauntedQuest1",questIndex=2,mob=true,giver=Vector3.new(-9481,142,5566),spawn=Vector3.new(-10104,239,6180)},
+            {name="Reborn Skeleton",level=1975,quest="HauntedQuest1",questIndex=1,mob=true,giver=Vector3.new(-9481,142,5566),spawn=Vector3.new(-8762,183,6168)},
+            {name="Musketeer Pirate",level=1925,quest="DeepForestIsland2",questIndex=2,mob=true,giver=Vector3.new(-12682,391,-9902),spawn=Vector3.new(-13292,520,-9905)},
+            {name="Jungle Pirate",level=1900,quest="DeepForestIsland2",questIndex=1,mob=true,giver=Vector3.new(-12682,391,-9902),spawn=Vector3.new(-12267,460,-10277)},
+            {name="Mythological Pirate",level=1850,quest="DeepForestIsland",questIndex=2,mob=true,giver=Vector3.new(-13233,332,-7626),spawn=Vector3.new(-13509,582,-6985)},
+            {name="Forest Pirate",level=1825,quest="DeepForestIsland",questIndex=1,mob=true,giver=Vector3.new(-13233,332,-7626),spawn=Vector3.new(-13489,400,-7770)},
+            {name="Fishman Captain",level=1800,quest="DeepForestIsland3",questIndex=2,mob=true,giver=Vector3.new(-10583,332,-8759),spawn=Vector3.new(-10789,427,-9131)},
+            {name="Fishman Raider",level=1775,quest="DeepForestIsland3",questIndex=1,mob=true,giver=Vector3.new(-10583,332,-8758),spawn=Vector3.new(-10553,521,-8177)},
+            {name="Marine Rear Admiral",level=1725,quest="MarineTreeIsland",questIndex=2,mob=true,giver=Vector3.new(2180,29,-6740),spawn=Vector3.new(3294,385,-7049)},
+            {name="Marine Commodore",level=1700,quest="MarineTreeIsland",questIndex=1,mob=true,giver=Vector3.new(2180,29,-6740),spawn=Vector3.new(2198,129,-7110)},
+            {name="Venomous Assailant",level=1650,quest="VenomCrewQuest",questIndex=2,mob=true,giver=Vector3.new(5206,1004,748),spawn=Vector3.new(5255,1004,345)},
+            {name="Hydra Enforcer",level=1625,quest="VenomCrewQuest",questIndex=1,mob=true,giver=Vector3.new(5206,1004,748),spawn=Vector3.new(4547,1003,334)},
+            {name="Dragon Crew Archer",level=1600,quest="DragonCrewQuest",questIndex=2,mob=true,giver=Vector3.new(6750,127,-711),spawn=Vector3.new(6669,481,329)},
+            {name="Dragon Crew Warrior",level=1575,quest="DragonCrewQuest",questIndex=1,mob=true,giver=Vector3.new(6750,127,-711),spawn=Vector3.new(6710,52,-1139)},
+            {name="Pistol Billionaire",level=1525,quest="PiratePortQuest",questIndex=2,mob=true,giver=Vector3.new(-290,44,5580),spawn=Vector3.new(-237,217,6006)},
+            {name="Pirate Millionaire",level=1500,quest="PiratePortQuest",questIndex=1,mob=true,giver=Vector3.new(-290,44,5580),spawn=Vector3.new(-436,190,5551)}
+        }
+        c.bosses={}
+    end
     H.state={running=true,mode="None",priority="None",epoch=0,history={},connections={},
         fruits={},fruitRetries={},fruitSeen={},chests={},memory={},retries={},markers={},collisions={},
         counts={fruits=0,collected=0,stored=0,dropped=0,chests=0,bosses=0,mobs=0,cores=0,gacha=0},
