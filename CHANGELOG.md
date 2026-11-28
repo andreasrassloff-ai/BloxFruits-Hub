@@ -48,3 +48,6 @@
 
 ### 2.8.12
 - Forgotten Island fallback farming when no eligible visible boss is available: Water Fighter (1450, quest 2) or Sea Soldier (1425, quest 1). Recognize plural quest targets, track mob kills separately, rescan bosses during mob combat and switch quests. Keep existing HP protection and priority order. NPC quest indices and actual client streaming behavior untested; use existing island quest giver coordinates for approach.
+
+### 2.8.13
+- Disable local Humanoid Seated state during active jobs; automatically stand up if seated, check before flight and combat. Restore original state setting when idle, character changes or shutdown. Does not modify map seats. Live behavior untested.
