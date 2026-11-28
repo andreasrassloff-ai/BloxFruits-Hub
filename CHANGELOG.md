@@ -57,3 +57,6 @@
 
 ### 2.8.15
 - Replace the 10-stud hover option with 8 studs; default remains 6.
+
+### 2.8.16
+- Reduce redundant client work: shared one-second enemy index, batched non-overlapping workspace scans every six seconds, coalesced fruit events, remove duplicate RenderStepped rotation. No reconnect, enforcement bypass, or guaranteed disconnect fix. Live behavior untested.
