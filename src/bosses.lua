@@ -133,7 +133,7 @@ return function(H)
         end
         b.retreatTarget=nil
         if hp>=c.bossResumeHP then
-            b.engaged=nil; b.retreating=false; b.recovering=false
+            b.engaged=nil; b.retreating=false; b.recovering=false; b.attackState=nil
             H.status("boss","HP recovered; resuming")
             H.log("Boss HP recovery completed")
         else
@@ -203,7 +203,7 @@ return function(H)
             if H.bossSafetyNeeded() then H.updatePriority(); return end
             if not o:IsDescendantOf(H.world) or not match(info) or os.clock()-start>180 then return end
             H.status("boss","Attacking "..info.name); H.status("bossHP",string.format("Boss HP: %.0f / %.0f",h.Health,h.MaxHealth))
-            H.attack(o,r,v); task.wait(0.3)
+            H.attack(o,r,v); task.wait(0.03)
         end
     end
     function H.bossStep(v)
