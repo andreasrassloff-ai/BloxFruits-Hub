@@ -42,3 +42,6 @@
 
 ### 2.8.10
 - Attempt NPC prompt/click and recognized Gacha dialog buttons if the purchase request produces neither a fruit, payment nor readable cooldown. Preserve priority cancellation, cooldown parsing and purchase checks. Actual dialog layout and executor input support are unverified.
+
+### 2.8.11
+- Scan configured eligible bosses for live models; never choose an absent boss just as fallback. Switch recognized boss quests when the current target is absent and another is visible; preserve unrelated quests. Rescan after two seconds if none are visible. Client streaming can hide distant bosses; no global spawn guarantee. Existing combat, safety and Gacha retained.
