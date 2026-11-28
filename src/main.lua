@@ -5,5 +5,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.16","Reduced client scan workload")
+    H.notify("Second Sea Hub V2.8.17","Auto Store / confirmed full-storage drop")
 end
