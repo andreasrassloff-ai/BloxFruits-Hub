@@ -9,25 +9,127 @@ return function(H)
         end
         return true
     end
+    -- Read visible objective text across the HUD, not just a frame named Quest.
+    local function clean(t)
+        return tostring(t):gsub("<[^>]*>"," "):lower():gsub("%s+"," ")
+    end
+    local function scope(o)
+        local tracked=false
+        while o and o~=H.pg do
+            local n=H.norm(o.Name)
+            if n:find("dialog",1,true) or n:find("prompt",1,true)
+                or n:find("questoffer",1,true) or n:find("questselection",1,true)
+                or n:find("notification",1,true) or n:find("chat",1,true) then
+                return false,false
+            end
+            if n:find("quest",1,true) or n:find("objective",1,true) then tracked=true end
+            o=o.Parent
+        end
+        return true,tracked
+    end
     local function questState()
         local found=false
+        local texts={}
         for _,o in ipairs(H.pg:GetDescendants()) do
-            if o:IsA("GuiObject") and o.Name:lower()=="quest" and not o:IsDescendantOf(H.ui.gui) then
-                found=true
-                if visible(o) then
-                    local t={}
-                    for _,x in ipairs(o:GetDescendants()) do if x:IsA("TextLabel") and visible(x) then table.insert(t,x.Text) end end
-                    return true,table.concat(t," ")
+            if (o:IsA("TextLabel") or o:IsA("TextButton"))
+                and not o:IsDescendantOf(H.ui.gui) and visible(o) then
+                local allowed,tracked=scope(o)
+                if allowed then
+                    local t=clean(o.Text)
+                    local n=H.norm(o.Name)
+                    local objective=t:find("defeat",1,true) or t:find("kill",1,true)
+                        or t:find("eliminate",1,true) or t:find("besiege",1,true)
+                        or t:find("besieg",1,true) or t:find("töte",1,true)
+                    local progress=t:match("%d+%s*/%s*%d+")~=nil
+                    local named=tracked and (n:find("questtitle",1,true) or n:find("objective",1,true) or n=="title" or n=="description")
+                    if (objective and (tracked or progress)) or (tracked and progress) or named then
+                        if t:match("%S") then table.insert(texts,t); found=true end
+                    end
                 end
             end
         end
-        if found then return false,"" end
-        return nil,""
+        if found then return true,table.concat(texts," | ") end
+        return false,""
+    end
+    local function containsName(text,name)
+        local escaped=clean(name):gsub("([^%w])","%%%1")
+        return text:find("%f[%w]"..escaped.."%f[%W]")~=nil
     end
     local function match(info)
         local on,t=questState()
-        t=t:lower()
-        return on==true and (t:find(info.name:lower(),1,true) or (info.alias and t:find(info.alias:lower(),1,true)))~=nil
+        return on==true and (containsName(t,info.name) or (info.alias and containsName(t,info.alias)))==true
+    end
+    local function logQuestCandidates()
+        local n=0
+        for _,o in ipairs(H.pg:GetDescendants()) do
+            if (o:IsA("TextLabel") or o:IsA("TextButton")) and visible(o)
+                and not o:IsDescendantOf(H.ui.gui) then
+                local t=clean(o.Text)
+                local relevant=t:find("defeat",1,true) or t:find("quest",1,true) or t:match("%d+%s*/%s*%d+")
+                for _,info in ipairs(c.bosses) do
+                    if containsName(t,info.name) or (info.alias and containsName(t,info.alias)) then relevant=true; break end
+                end
+                if relevant and n<15 then
+                    n+=1; print("[Quest HUD candidate]",o:GetFullName(),o.Text)
+                end
+            end
+        end
+    end
+    -- Physical-fruit detection is deliberately conservative.
+    function H.carriedFruit()
+        for o in pairs(H.inventory()) do
+            if H.fruitName(o) then
+                local n=o.Name:lower()
+                local tip=o.ToolTip:lower()
+                local handle=o:FindFirstChild("Handle",true)
+                local a,bn=n:match("^(.+)%-(.+)$")
+                local physical=(handle and handle:IsA("BasePart")) or o:GetAttribute("OriginalName")~=nil
+                    or n:find(" fruit",1,true) or (a and bn and H.norm(a)==H.norm(bn))
+                -- A handle-less ability tool with the standard ability tooltip is not a physical fruit.
+                if physical or tip~="blox fruit" then return H.fruitDisplay(o) end
+            end
+        end
+    end
+    function H.bossRisk()
+        local _,_,h=H.char()
+        if not h or h.Health<=0 or h.MaxHealth<=0 then return "Character unavailable" end
+        local hp=h.Health/h.MaxHealth
+        if hp<c.bossRetreatHP then b.recovering=true end
+        if b.recovering and hp>=c.bossResumeHP then b.recovering=false end
+        local fruit=H.carriedFruit()
+        if fruit then return "Physical fruit protected: "..fruit end
+        if b.recovering or hp<c.bossResumeHP then
+            return "HP protection: "..math.floor(hp*100).."%"
+        end
+    end
+    -- During an ongoing fight allow HP down to the retreat threshold, not the start threshold.
+    function H.bossCombatRisk()
+        local _,_,h=H.char()
+        if not h or h.Health<=0 or h.MaxHealth<=0 then return "Character unavailable" end
+        if h.Health/h.MaxHealth<=c.bossRetreatHP then b.recovering=true; return "Low HP" end
+        local fruit=H.carriedFruit()
+        if fruit then return "Physical fruit protected: "..fruit end
+    end
+    function H.bossSafetyNeeded()
+        if not b.engaged then return false end
+        local risk=H.bossCombatRisk()
+        if risk then b.retreating=true; b.riskReason=risk end
+        return b.retreating==true
+    end
+    function H.bossSafetyStep(v)
+        local info=b.engaged
+        if not info then b.retreating=false; return end
+        local _,r,h=H.char()
+        if not r or not h or h.Health<=0 then b.engaged=nil; b.retreating=false; return end
+        H.status("boss","Retreating: "..tostring(b.riskReason))
+        local target=info.giver+Vector3.new(0,3,0)
+        if H.fly(target,v) then
+            b.engaged=nil; b.retreating=false
+            H.status("boss","Retreated; boss combat paused until safe")
+            H.log("Boss safety retreat completed")
+        else
+            task.wait(1)
+        end
     end
     local function choose()
         local fallback
@@ -56,11 +158,13 @@ return function(H)
             if match(info) then b.owned=info.name; b.wait=nil; H.log("Quest accepted: "..info.name); return true end
             task.wait(0.25)
         end
-        H.status("boss","Quest unconfirmed; retrying here")
+        H.status("boss","Quest unconfirmed; see F9 HUD candidates")
+        logQuestCandidates()
         return false
     end
     local function fight(info,v)
-        if not match(info) then return end
+        if not match(info) or H.bossRisk() then return end
+        b.engaged=info
         local o,h,r=H.enemy(info.name,info.alias)
         if not o then
             H.status("boss","Flying to boss: "..info.name)
@@ -78,20 +182,23 @@ return function(H)
             if b.owned==info.name and b.wait and os.clock()-b.wait>60 and match(info) and H.active(v) then
                 local remote=H.remote()
                 if remote then pcall(function() remote:InvokeServer("AbandonQuest") end) end
-                if not match(info) then b.cooldowns[info.name]=os.clock()+180; b.selected=nil; b.owned=nil; b.wait=nil end
+                if not match(info) then b.cooldowns[info.name]=os.clock()+180; b.selected=nil; b.owned=nil; b.wait=nil; b.engaged=nil end
             end
             return
         end
         b.wait=nil
         local start=os.clock()
         while H.active(v) and s.priority=="Boss" do
-            if h.Health<=0 then s.counts.bosses+=1; H.notify("Boss defeated",info.name); b.cooldowns[info.name]=os.clock()+120; b.selected=nil; b.owned=nil; return end
+            if h.Health<=0 then s.counts.bosses+=1; H.notify("Boss defeated",info.name); b.cooldowns[info.name]=os.clock()+120; b.selected=nil; b.owned=nil; b.engaged=nil; return end
+            if H.bossSafetyNeeded() then H.updatePriority(); return end
             if not o:IsDescendantOf(H.world) or not match(info) or os.clock()-start>180 then return end
             H.status("boss","Attacking "..info.name); H.status("bossHP",string.format("Boss HP: %.0f / %.0f",h.Health,h.MaxHealth))
             H.attack(o,r,v); task.wait(0.3)
         end
     end
     function H.bossStep(v)
+        local risk=H.bossRisk()
+        if risk then H.status("boss",risk.." | boss paused"); return end
         if os.clock()<b.retryAt then return end
         if questState()==true then
             b.selected=nil
