@@ -1583,57 +1583,122 @@ return function(H)
         table.sort(choices,function(x,y) return x.rank>y.rank end)
         return choices[1] and choices[1].button,choices[1] and choices[1].text
     end
-    -- Close only a recognized Gacha/NPC dialog; never hide arbitrary game UI.
-    local function closeCandidate(before)
-        local texts=hudText()
+    -- Recognize both NPC dialog and the separate roll result overlay.
+    local function visibleGui()
+        local snapshot={}
+        for _,o in ipairs(H.pg:GetDescendants()) do
+            if (o:IsA("GuiObject") or o:IsA("ScreenGui")) and not o:IsDescendantOf(H.ui.gui) and visible(o) then
+                snapshot[o]=true
+            end
+        end
+        return snapshot
+    end
+    local function closeRank(o)
+        local t=o:IsA("TextButton") and o.Text or ""
+        local labels={t}
+        for _,d in ipairs(o:GetDescendants()) do
+            if d:IsA("TextLabel") then table.insert(labels,d.Text) end
+        end
+        local n=H.norm(o.Name)
+        if n=="close" or n=="closebutton" or n=="exitbutton" or n=="dismiss" or n=="dismissbutton" or n=="xbutton" then return 5 end
+        if n=="continue" or n=="continuebutton" or n=="claimbutton" or n=="donebutton" then return 3 end
+        for _,label in ipairs(labels) do
+            local l=label:lower():gsub("<[^>]*>",""):gsub("^%s+",""):gsub("%s+$","")
+            if l=="close" or l=="schließen" or l=="x" or l=="×" or l=="✕" then return 5 end
+            if l=="ok" or l=="okay" or l=="done" or l=="fertig" or l=="continue" or l=="weiter" or l=="claim" then return 3 end
+            if l=="cancel" or l=="never mind" or l=="no thanks" or l=="abbrechen" or l=="nein danke" then return 1 end
+        end
+    end
+    local function closeCandidate(context)
         local roots={}
+        local texts=hudText()
+        local function addRoot(o,score)
+            if o and o~=H.pg and visible(o) then roots[o]=math.max(roots[o] or 0,score) end
+        end
+        local function nameScope(o)
+            local n=H.norm(o.Name)
+            if n:find("gacha",1,true) or n:find("zioles",1,true) then return 5 end
+            if n:find("rollresult",1,true) or n:find("fruitresult",1,true) or n:find("gacharesult",1,true)
+                or n:find("spinresult",1,true) or n:find("fruitsummon",1,true) or n:find("fruitreveal",1,true) then return 6 end
+            if n:find("result",1,true) or n:find("reward",1,true) or n:find("reveal",1,true)
+                or n:find("roulette",1,true) or n:find("summon",1,true) then return 2 end
+            if n:find("dialog",1,true) then return 1 end
+            return 0
+        end
+        for _,o in ipairs(H.pg:GetDescendants()) do
+            if (o:IsA("GuiObject") or o:IsA("ScreenGui")) and not o:IsDescendantOf(H.ui.gui) and visible(o) then
+                local rank=nameScope(o)
+                if rank>=5 and (not context.gui[o] or context.purchased) then addRoot(o,rank)
+                elseif rank==2 and context.purchased and not context.gui[o] then addRoot(o,rank) end
+            end
+        end
         for o,t in pairs(texts) do
             local lower=t:lower()
-            local path=o:GetFullName():lower()
-            local relevant=path:find("gacha",1,true) or path:find("zioles",1,true)
-                or lower:find("zioles",1,true) or lower:find("random fruit",1,true)
-                or lower:find("blox fruit gacha",1,true)
-            if relevant then
+            local changed=context.text[o]~=t
+            local fruitName=context.fruit and H.norm(context.fruit) or ""
+            local labelName=H.norm(t:gsub("<[^>]*>",""))
+            local fruitMatch=#fruitName>2 and (labelName==fruitName or labelName==fruitName.."fruit" or labelName==fruitName:gsub("fruit$",""))
+            local related=lower:find("zioles",1,true) or lower:find("random fruit",1,true)
+                or lower:find("you rolled",1,true) or lower:find("you received",1,true)
+                or lower:find("you got",1,true) or lower:find("you obtained",1,true)
+                or lower:find("tap to continue",1,true) or lower:find("click to continue",1,true)
+            if changed and (related or (context.purchased and fruitMatch)) then
                 local p=o.Parent
-                while p and p~=H.pg do
-                    local name=p.Name:lower()
-                    if name:find("gacha",1,true) or name:find("zioles",1,true)
-                        or name:find("dialog",1,true) then roots[p]=true end
+                for _=1,5 do
+                    if not p or p==H.pg then break end
+                    local rank=nameScope(p)
+                    if rank>0 then addRoot(p,rank+3)
+                    elseif context.purchased and not context.gui[p] and p:IsA("GuiObject") then addRoot(p,2) end
                     if p:IsA("ScreenGui") then break end
                     p=p.Parent
                 end
             end
         end
-        local best,rank
-        for root in pairs(roots) do
-            for _,o in ipairs(root:GetDescendants()) do
+        local best,score
+        local identified=false
+        for root,weight in pairs(roots) do
+            identified=true
+            local nodes=root:GetDescendants()
+            if root:IsA("GuiButton") then table.insert(nodes,root) end
+            for _,o in ipairs(nodes) do
                 if o:IsA("GuiButton") and visible(o) and o.AbsoluteSize.X>0 and o.AbsoluteSize.Y>0 then
-                    local t=o:IsA("TextButton") and o.Text or ""
-                    local label=t:lower():gsub("<[^>]*>",""):gsub("^%s+",""):gsub("%s+$","")
-                    local n=H.norm(o.Name)
-                    local priority
-                    if label=="close" or label=="schließen" or label=="x" or label=="×" or n=="close" or n=="closebutton" then priority=3
-                    elseif label=="ok" or label=="okay" or label=="done" or label=="fertig" then priority=2
-                    elseif label=="cancel" or label=="never mind" or label=="no thanks" or label=="abbrechen" or label=="nein danke" then priority=1 end
-                    if priority and (not rank or priority>rank) then best=o; rank=priority end
+                    local rank=closeRank(o)
+                    if rank then
+                        local candidate=weight*10+rank
+                        if not score or candidate>score then best=o; score=candidate end
+                    end
                 end
             end
         end
-        return best,next(roots)~=nil
+        return best,identified
     end
-    local function closeGacha(v,before)
-        for _=1,12 do
+    local function closeGacha(v,context)
+        local start=os.clock()
+        local quietAt
+        local lastButton,lastClick
+        while os.clock()-start<14 do
             if not H.active(v) or s.priority~="Gacha" then return false end
-            local btn,open=closeCandidate(before)
-            if not open then return true end
-            if btn then
-                H.status("gacha","Closing Gacha dialog")
-                if pressButton(btn) then task.wait(0.4) else break end
-            else task.wait(0.25) end
+            local btn,open=closeCandidate(context)
+            if open then
+                quietAt=nil
+                if btn and (btn~=lastButton or os.clock()-(lastClick or 0)>1.5) then
+                    H.status("gacha","Closing roll result")
+                    H.log("Gacha close: "..btn:GetFullName())
+                    pressButton(btn)
+                    lastButton=btn; lastClick=os.clock()
+                end
+            else
+                quietAt=quietAt or os.clock()
+                -- Roll animations can create the result window after the tool appears.
+                if os.clock()-quietAt>=2 and os.clock()-start>=(context.purchased and 4 or 2) then
+                    H.log("Gacha dialog no longer detected")
+                    return true
+                end
+            end
+            task.wait(0.35)
         end
-        local _,open=closeCandidate(before)
-        if open then H.log("Gacha close unconfirmed; returning to selected farm mode") end
-        return not open
+        H.log("Gacha result close unconfirmed")
+        return false
     end
     local function syncCooldown(n,source)
         g.nextAttempt=os.clock()+n+2
@@ -1654,7 +1719,7 @@ return function(H)
         if not money or not price or money<price+c.reserve then return end
         local before=H.inventory()
         local beforeHUD=hudText()
-        g.dialogBefore=beforeHUD
+        g.dialogBefore={text=beforeHUD,gui=visibleGui(),purchased=false}
         g.cooldownSource=nil
         g.nextAttempt=os.clock()+600
         H.status("gacha","Requesting purchase")
@@ -1704,6 +1769,7 @@ return function(H)
         end
         if item and spent then s.counts.gacha+=1; H.notify("Random fruit",name) end
         if item or spent then
+            if g.dialogBefore then g.dialogBefore.purchased=true; g.dialogBefore.fruit=name end
             g.lastFruit=name or "Check inventory"; g.lastPurchase=os.clock(); g.nextAttempt=g.lastPurchase+c.gachaInterval
             g.cooldownSource="Purchase estimate"
             H.status("gacha",item and spent and "Purchased: "..name or "Possible purchase; check inventory")
@@ -1722,8 +1788,9 @@ return function(H)
             if npc then buy(v,npc) elseif H.active(v) then g.nextAttempt=os.clock()+600; g.cooldownSource=nil end
         end)
         if H.active(v) and g.dialogBefore then
-            local closed,closeErr=pcall(closeGacha,v,g.dialogBefore)
-            if not closed then warn("[Gacha close]",closeErr) end
+            local okClose,closed=pcall(closeGacha,v,g.dialogBefore)
+            if not okClose then warn("[Gacha close]",closed) end
+            if not okClose or not closed then H.status("gacha","Result close unconfirmed; attempting storage") end
         end
         g.dialogBefore=nil
         g.busy=false
@@ -1826,7 +1893,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.19",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.20",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1960,6 +2027,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.19","Automatic level-based quest farming")
+    H.notify("Second Sea Hub V2.8.20","Gacha result close before storage")
 end
 end)()(H)
