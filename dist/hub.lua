@@ -8,7 +8,7 @@ return function(H)
         factory=true, collect=true, gacha=false, noClip=false, esp=true,
         alerts=true, highValue=true, fullMap=true, weapon="Electric Claw",
         bossRetreatHP=0.40, bossResumeHP=0.95, bossRetreatDistance=180,
-        bossHoverHeight=10, bossHoverHeights={6,10,14,18}, bossM1Interval=0.28,
+        bossHoverHeight=6, bossHoverHeights={4,6,10,14,18}, bossM1Interval=0.20,
         reserve=0, factoryInterval=5400, gachaInterval=7200,
         fruitInterval=(function() local d=os.date("!*t").wday return (d==1 or d==7) and 2700 or 3600 end)(),
         factoryPos=Vector3.new(448.47,199.36,-441.39),
@@ -167,7 +167,19 @@ return function(H)
         end
         s.collisions={}
     end
+    local function holdBossPose()
+        local pose=s.boss.pose
+        if not pose or not s.running or s.priority~="Boss" or pose.epoch~=s.epoch or not pose.r.Parent or not pose.h.Parent or pose.h.Health<=0 then return end
+        if not pose.target or not pose.target.Parent then return end
+        if pose.h.MaxHealth<=0 or pose.h.Health/pose.h.MaxHealth<c.bossRetreatHP then return end
+        local p=pose.r.Position
+        pose.h.AutoRotate=false
+        pose.r.AssemblyAngularVelocity=Vector3.zero
+        pose.r.CFrame=CFrame.lookAt(p,p-Vector3.new(0,1,0),pose.heading or Vector3.new(0,0,-1))
+    end
     function H.startMovement()
+        H.connect(H.run.PreSimulation,holdBossPose)
+        H.connect(H.run.RenderStepped,holdBossPose)
         H.connect(H.run.Stepped,function()
             if not s.running or not c.noClip then return end
             local ch=H.player.Character
@@ -208,10 +220,14 @@ return function(H)
     end
     -- Attempt a normal M1 input through available client input methods.
     local function clickM1(tool,root,method)
+        if method=="MouseClick" then
+            if type(mouse1click)~="function" then return false,"mouse1click unavailable" end
+            return pcall(mouse1click)
+        end
         if method=="Tool" then
             return pcall(function()
-                tool:Deactivate()
                 tool:Activate()
+                task.delay(0.07,function() if tool.Parent then pcall(function() tool:Deactivate() end) end end)
             end)
         end
         local camera=H.world.CurrentCamera
@@ -228,10 +244,12 @@ return function(H)
         return pcall(function()
             local vim=game:GetService("VirtualInputManager")
             vim:SendMouseButtonEvent(math.floor(point.X),math.floor(point.Y),0,true,game,0)
-            vim:SendMouseButtonEvent(math.floor(point.X),math.floor(point.Y),0,false,game,0)
+            task.delay(0.07,function()
+                pcall(function() vim:SendMouseButtonEvent(math.floor(point.X),math.floor(point.Y),0,false,game,0) end)
+            end)
         end)
     end
-    local methods={"Tool","VirtualUser","VirtualInputManager"}
+    local methods=type(mouse1click)=="function" and {"MouseClick","VirtualInputManager","VirtualUser","Tool"} or {"VirtualInputManager","VirtualUser","Tool"}
     local function equippedWeapon()
         local ch,_,h=H.char()
         if not ch or not h then return end
@@ -250,7 +268,7 @@ return function(H)
         if not r or not h or not enemyHum then return false end
         local a=s.boss.attackState
         if not a or a.obj~=obj then
-            a={obj=obj,method=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0,nextDiagnostic=0}
+            a={obj=obj,method=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0,nextDiagnostic=0,clicks=0}
             s.boss.attackState=a
             H.log("Boss hover engaged: "..obj.Name)
         end
@@ -262,7 +280,7 @@ return function(H)
         end
         if not s.boss.pose or s.boss.pose.h~=h then
             H.releaseBossPose()
-            s.boss.pose={h=h,r=r,autoRotate=h.AutoRotate}
+            s.boss.pose={h=h,r=r,autoRotate=h.AutoRotate,epoch=v,target=root}
         end
         h.AutoRotate=false
         local stopAt=os.clock()+1.5
@@ -275,6 +293,7 @@ return function(H)
             local desired=p+Vector3.new(0,c.bossHoverHeight,0)
             local errorVector=desired-r.Position
             local errorDistance=errorVector.Magnitude
+            local observedPitch=math.deg(math.asin(math.clamp(-r.CFrame.LookVector.Y,-1,1)))
             local observedHeight=r.Position.Y-p.Y
             local observedHorizontal=Vector3.new(r.Position.X-p.X,0,r.Position.Z-p.Z).Magnitude
             -- Follow the moving target each frame, including during approach.
@@ -294,12 +313,12 @@ return function(H)
             r.CFrame=CFrame.lookAt(nextPos,nextPos-Vector3.new(0,1,0),heading)
             if now>=a.nextDiagnostic then
                 a.nextDiagnostic=now+2
-                H.status("hover","Face down | Target: "..c.bossHoverHeight.." | Actual: "..string.format("%.1f",observedHeight).." | XZ: "..string.format("%.1f",observedHorizontal))
-                print("[Boss hover]",obj.Name,"target",c.bossHoverHeight,"actual",observedHeight,"horizontal",observedHorizontal)
+                H.status("hover",string.format("Height %.1f / %d | Pitch %.0f / 90",observedHeight,c.bossHoverHeight,observedPitch))
+                print("[Boss hover]",obj.Name,"target",c.bossHoverHeight,"actual",observedHeight,"horizontal",observedHorizontal,"pitch",observedPitch,"clicks",a.clicks)
             end
             if enemyHum.Health<a.lastHP then a.lastDamage=now end
             a.lastHP=enemyHum.Health
-            if now>=a.nextClick and errorDistance<=3 and safe() then
+            if now>=a.nextClick and (r.Position-p).Magnitude<=c.bossHoverHeight+8 and safe() then
                 a.nextClick=now+c.bossM1Interval
                 local tool=equippedWeapon()
                 if not tool then
@@ -311,7 +330,8 @@ return function(H)
                     end
                     local method=methods[a.method]
                     local ok,err=clickM1(tool,root,method)
-                    H.status("attackMode","M1: "..method..(now-a.lastDamage>8 and " | No damage observed" or ""))
+                    if ok then a.clicks+=1 end
+                    H.status("attackMode","M1: "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
                     if not ok then
                         warn("[Boss M1]",method,err)
                         a.method=a.method%#methods+1
@@ -1176,7 +1196,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.7",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.8",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1308,6 +1328,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.7","Face-down horizontal boss hover")
+    H.notify("Second Sea Hub V2.8.8","Persistent face-down hover / M1 diagnostics")
 end
 end)()(H)
