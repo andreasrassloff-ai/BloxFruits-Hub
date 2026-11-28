@@ -20,3 +20,6 @@
 
 ### 2.8.3
 - Interpret Zioles two-component cooldown text as HH:MM, not MM:SS. Three-component time remains HH:MM:SS; explicitly named time units remain supported.
+
+### 2.8.4
+- Observe changed HUD time messages throughout the purchase confirmation window even when a server cooldown is available; prefer HUD time. Log raw HUD and competing parsed time values for diagnosis. Do not guess the unit of generic remaining-time numeric fields.
