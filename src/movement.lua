@@ -50,6 +50,93 @@ return function(H)
         end
         return false
     end
+    -- Attempt a normal M1 input through available client input methods.
+    local function clickM1(tool,root,method)
+        if method=="Tool" then
+            return pcall(function()
+                tool:Deactivate()
+                tool:Activate()
+            end)
+        end
+        local camera=H.world.CurrentCamera
+        if not camera then return false,"No camera" end
+        local p,onScreen=camera:WorldToViewportPoint(root.Position)
+        local point=onScreen and p.Z>0 and Vector2.new(p.X,p.Y) or camera.ViewportSize/2
+        if method=="VirtualUser" then
+            return pcall(function()
+                local vu=game:GetService("VirtualUser")
+                vu:CaptureController()
+                vu:ClickButton1(point,camera.CFrame)
+            end)
+        end
+        return pcall(function()
+            local vim=game:GetService("VirtualInputManager")
+            vim:SendMouseButtonEvent(math.floor(point.X),math.floor(point.Y),0,true,game,0)
+            vim:SendMouseButtonEvent(math.floor(point.X),math.floor(point.Y),0,false,game,0)
+        end)
+    end
+    local methods={"Tool","VirtualUser","VirtualInputManager"}
+    local function bossAttack(obj,root,v,tool)
+        local _,r,h=H.char()
+        local enemyHum=obj:FindFirstChildOfClass("Humanoid")
+        if not r or not h or not enemyHum then return false end
+        local a=s.boss.attackState
+        if not a or a.obj~=obj then
+            a={obj=obj,method=1,height=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0}
+            s.boss.attackState=a
+        end
+        local function safe()
+            if not H.active(v) or s.priority~="Boss" or not r.Parent or not root.Parent
+                or not obj:IsDescendantOf(H.world) or h.Health<=0 or enemyHum.Health<=0 then return false end
+            if H.bossSafetyNeeded() then H.updatePriority(); return false end
+            return true
+        end
+        if not safe() then return false end
+        local now=os.clock()
+        if enemyHum.Health<a.lastHP then a.lastDamage=now end
+        a.lastHP=enemyHum.Health
+        if now-a.lastDamage>3 and now-a.lastSwitch>3 then
+            a.method=a.method%#methods+1
+            if a.method==1 then a.height=math.min(#c.bossHoverHeights,a.height+1) end
+            a.lastSwitch=now
+            H.log("Boss M1: no damage observed; trying "..methods[a.method].." at height "..c.bossHoverHeights[a.height])
+        end
+        local function target()
+            local face=root.CFrame.LookVector
+            local flat=Vector3.new(face.X,0,face.Z)
+            if flat.Magnitude<0.1 then flat=Vector3.new(0,0,1) end
+            return root.Position+Vector3.new(0,c.bossHoverHeights[a.height],0)-flat.Unit*2
+        end
+        if (r.Position-target()).Magnitude>18 then
+            if not H.fly(target(),v,obj) then return false end
+        end
+        local untilTime=os.clock()+c.bossM1Interval
+        repeat
+            if not safe() then return false end
+            local p=target()
+            local face=Vector3.new(root.Position.X,p.Y,root.Position.Z)
+            r.AssemblyLinearVelocity=Vector3.zero
+            r.AssemblyAngularVelocity=Vector3.zero
+            r.CFrame=(face-p).Magnitude>0.1 and CFrame.lookAt(p,face) or CFrame.new(p)*r.CFrame.Rotation
+            local t=os.clock()
+            if t>=a.nextClick and safe() then
+                local method=methods[a.method]
+                local ok,err=clickM1(tool,root,method)
+                a.nextClick=t+c.bossM1Interval
+                H.status("attackMode","M1: "..method.." | Hover: "..c.bossHoverHeights[a.height].." studs")
+                if not ok then
+                    warn("[Boss M1]",method,err)
+                    a.method=a.method%#methods+1
+                    a.lastSwitch=t
+                end
+            end
+            H.run.Heartbeat:Wait()
+        until os.clock()>=untilTime
+        if os.clock()-a.lastDamage>8 then
+            H.status("attackMode","M1: "..methods[a.method].." | No damage observed")
+        end
+        return true
+    end
     function H.attack(obj,root,v)
         if not H.active(v) then return false end
         local ch,r,h=H.char()
@@ -61,6 +148,7 @@ return function(H)
             if tool and tool:IsA("Tool") then h:EquipTool(tool) end
         end
         if not tool or not tool:IsA("Tool") then H.status("movement","Weapon missing: "..c.weapon); return false end
+        if s.priority=="Boss" then return bossAttack(obj,root,v,tool) end
         local p=root.Position
         if (r.Position-p).Magnitude>7 then return H.fly(p+Vector3.new(0,0,4),v,obj) end
         local look=Vector3.new(p.X,r.Position.Y,p.Z)
