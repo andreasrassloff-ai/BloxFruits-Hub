@@ -33,3 +33,6 @@
 
 ### 2.8.7
 - Face down in a horizontal hover directly above the boss; continue existing M1 loop. Temporarily disable humanoid AutoRotate, restore upright pose on fight exit and priority changes. Existing HP guard remains active. Live behavior untested.
+
+### 2.8.8
+- Hold the face-down rotation before simulation and rendering while boss pose is active; preserve HP/priority guards. Default 6-stud height, 4-stud option. M1 attempts every 0.20 seconds near target, use available click input, log accepted calls and measured pitch. Calls are not proof of damage; live behavior untested.
