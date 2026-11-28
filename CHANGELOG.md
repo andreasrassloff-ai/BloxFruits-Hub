@@ -60,3 +60,6 @@
 
 ### 2.8.16
 - Reduce redundant client work: shared one-second enemy index, batched non-overlapping workspace scans every six seconds, coalesced fruit events, remove duplicate RenderStepped rotation. No reconnect, enforcement bypass, or guaranteed disconnect fix. Live behavior untested.
+
+### 2.8.17
+- Auto Store for identifiable physical fruit tools; separate Drop if Storage Full toggle. Store job runs after safety and Factory, before fruit pickup and Gacha. Drop only after explicit storage-limit text and recognition of fruit action menu; never select Eat. Suppress recollection near a dropped fruit. Storage and drop APIs/UI are unverified in live play. Ambiguous failures keep the fruit.
