@@ -143,7 +143,20 @@ end)()(H)
 ;(function()
 return function(H)
     local s,c=H.state,H.config
+    function H.releaseBossPose()
+        local pose=s.boss.pose
+        if not pose then return end
+        s.boss.pose=nil
+        if pose.h.Parent then pose.h.AutoRotate=pose.autoRotate end
+        if pose.r.Parent then
+            local p=pose.r.Position
+            local heading=pose.heading or Vector3.new(0,0,-1)
+            pose.r.CFrame=CFrame.lookAt(p,p+heading)
+            pose.r.AssemblyAngularVelocity=Vector3.zero
+        end
+    end
     function H.stop()
+        H.releaseBossPose()
         local _,r,h=H.char()
         if r then r.AssemblyLinearVelocity=Vector3.zero; r.AssemblyAngularVelocity=Vector3.zero end
         if r and h then h:MoveTo(r.Position) end
@@ -247,7 +260,12 @@ return function(H)
             if H.bossSafetyNeeded() then H.updatePriority(); return false end
             return true
         end
-        local stopAt=os.clock()+0.8
+        if not s.boss.pose or s.boss.pose.h~=h then
+            H.releaseBossPose()
+            s.boss.pose={h=h,r=r,autoRotate=h.AutoRotate}
+        end
+        h.AutoRotate=false
+        local stopAt=os.clock()+1.5
         repeat
             if not safe() then return false end
             local dt=math.min(H.run.Heartbeat:Wait(),0.05)
@@ -269,10 +287,14 @@ return function(H)
             if flat.Magnitude<0.1 then flat=Vector3.new(0,0,-1) end
             r.AssemblyLinearVelocity=Vector3.zero
             r.AssemblyAngularVelocity=Vector3.zero
-            r.CFrame=CFrame.lookAt(nextPos,nextPos+flat.Unit)
+            local heading=flat.Unit
+            s.boss.pose.heading=heading
+            h.AutoRotate=false
+            -- Face downward with the body horizontal; a horizontal up reference avoids a degenerate vertical lookAt.
+            r.CFrame=CFrame.lookAt(nextPos,nextPos-Vector3.new(0,1,0),heading)
             if now>=a.nextDiagnostic then
                 a.nextDiagnostic=now+2
-                H.status("hover","Hover target: "..c.bossHoverHeight.." | Actual: "..string.format("%.1f",observedHeight).." | XZ: "..string.format("%.1f",observedHorizontal))
+                H.status("hover","Face down | Target: "..c.bossHoverHeight.." | Actual: "..string.format("%.1f",observedHeight).." | XZ: "..string.format("%.1f",observedHorizontal))
                 print("[Boss hover]",obj.Name,"target",c.bossHoverHeight,"actual",observedHeight,"horizontal",observedHorizontal)
             end
             if enemyHum.Health<a.lastHP then a.lastDamage=now end
@@ -834,7 +856,11 @@ return function(H)
             if H.active(v) then b.retryAt=os.clock()+10 end
             return
         end
-        if H.active(v) then fight(info,v) end
+        if H.active(v) then
+            local ok,err=pcall(fight,info,v)
+            H.releaseBossPose()
+            if not ok then error(err) end
+        end
     end
 end
 end)()(H)
@@ -1150,7 +1176,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.6",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.7",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1282,6 +1308,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.6","Continuous boss hover / adjustable height")
+    H.notify("Second Sea Hub V2.8.7","Face-down horizontal boss hover")
 end
 end)()(H)
