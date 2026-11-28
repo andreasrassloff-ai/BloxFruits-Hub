@@ -24,7 +24,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.20",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.21",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -74,7 +74,7 @@ return function(H)
         end)
         wide("Clear Memory",function() s.memory={}; s.retries={} end)
         wide("Reset Route",function() H.generateRoute(); if s.priority=="Chest" or s.priority=="Explore" then s.epoch+=1; H.stop() end end)
-        heading("AUTO LEVEL / QUEST FARM",red); mode("Level","Auto Level / Quest Farm"); line("farmLevel","Your level: --")
+        heading("AUTO LEVEL / QUEST FARM",red); mode("Level","Auto Level / Quest Farm"); line("farmLevel","Your level: --"); line("levelSource","Source: --",nil,35)
         U.weapon=wide("Weapon: "..c.weapon,function()
             local seen,tools={},{}
             for o in pairs(H.inventory()) do if not H.fruitName(o) and not seen[o.Name] then seen[o.Name]=true; table.insert(tools,o.Name) end end
@@ -105,6 +105,9 @@ return function(H)
         local connected=H.world.DistributedGameTime
         U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
         U.priority.Text="Priority: "..s.priority
+        local level=H.data("Level")
+        U.farmLevel.Text="Your level: "..tostring(level or "Waiting for level")
+        U.levelSource.Text=level and ("Source: "..tostring(s.levelSource or "--")) or "Source: not detected"
         local _,_,hum=H.char()
         U.playerHP.Text=hum and string.format("Player HP: %.0f / %.0f",hum.Health,hum.MaxHealth) or "Player HP: --"
         U.bossSafety.Text=s.boss.retreating and "Emergency retreat / HP recovery" or ("Combat safety: "..math.floor(c.bossRetreatHP*100).."% retreat / "..math.floor(c.bossResumeHP*100).."% resume")
