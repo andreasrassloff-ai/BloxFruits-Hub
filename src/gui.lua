@@ -101,8 +101,7 @@ return function(H)
         U.priority.Text="Priority: "..s.priority
         local _,_,hum=H.char()
         U.playerHP.Text=hum and string.format("Player HP: %.0f / %.0f",hum.Health,hum.MaxHealth) or "Player HP: --"
-        local fruit=H.carriedFruit()
-        U.bossSafety.Text=fruit and "Boss blocked: carrying "..fruit or (s.boss.retreating and "Emergency retreat" or "Boss safety: 70% retreat / 95% resume")
+        U.bossSafety.Text=s.boss.retreating and "Emergency retreat / HP recovery" or ("Boss safety: "..math.floor(c.bossRetreatHP*100).."% retreat / "..math.floor(c.bossResumeHP*100).."% resume")
         U.factoryTimer.Text=f.active and (now<f.opens and "Opens in: "..H.fmt(f.opens-now) or "Raid estimate: "..H.fmt(f.deadline-now)) or (f.lastEnd and "Next Factory ~ "..H.fmt(c.factoryInterval-(now-f.lastEnd)) or "Next Factory: Unknown")
         U.fruitTimer.Text=s.lastFruit and "Next Fruit ~ "..H.fmt(c.fruitInterval-(now-s.lastFruit)) or "Next Fruit: Unknown"
         if s.lastFruit and now-s.lastFruit>=c.fruitInterval and not s.fruitAlerted then s.fruitAlerted=true; H.notify("Fruit timer","Expected spawn window") end
