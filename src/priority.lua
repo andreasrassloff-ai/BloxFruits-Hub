@@ -16,7 +16,7 @@ return function(H)
     function H.setMode(m)
         s.mode=s.mode==m and "None" or m
         if s.mode=="Chest" then s.lastExplore=os.clock() end
-        if s.mode~="Boss" then s.boss.selected=nil; s.boss.retryAt=0 end
+        if s.mode~="Level" then s.boss.selected=nil; s.boss.retryAt=0 end
         H.updatePriority()
     end
     function H.shutdown()
@@ -46,7 +46,7 @@ return function(H)
                 task.wait(1)
             end
         end)
-        local jobs={BossSafety=H.bossSafetyStep,FactorySafety=H.factorySafetyStep,Factory=H.factoryStep,Store=H.storeStep,Fruit=H.collectStep,Gacha=H.gachaStep,Boss=H.bossStep,Chest=H.chestStep,Explore=H.exploreStep}
+        local jobs={BossSafety=H.bossSafetyStep,FactorySafety=H.factorySafetyStep,Factory=H.factoryStep,Store=H.storeStep,Fruit=H.collectStep,Gacha=H.gachaStep,Level=H.levelStep,Chest=H.chestStep,Explore=H.exploreStep}
         task.spawn(function()
             while s.running do
                 local ok,e=pcall(function()
