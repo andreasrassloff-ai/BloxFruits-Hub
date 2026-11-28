@@ -262,6 +262,7 @@ return function(H)
         end
     end
     function H.levelStep(v)
+        if not H.data("Level") then H.status("boss","Waiting for player level; no quest guessed"); b.retryAt=os.clock()+1; return end
         local risk=H.bossRisk()
         if risk then H.status("boss",risk.." | boss paused"); return end
         if os.clock()<b.retryAt then return end
