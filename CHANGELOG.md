@@ -11,3 +11,9 @@
 - Broader objective HUD matching and F9 diagnostics.
 - Conservative carried-fruit guard, HP retreat and recovery threshold.
 - Emergency retreat priority; HP and safety UI indicators.
+
+### 2.8.2
+- Remove fruit inventory restriction (including equipped Control).
+- Boss retreat below 40% HP; resume at 95% after retreat.
+- Sync Gacha cooldown from readable purchase response or new HUD text; otherwise retry after 10 minutes.
+- Preserve countdown when toggling Gacha off/on.
