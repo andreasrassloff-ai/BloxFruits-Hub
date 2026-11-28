@@ -76,14 +76,27 @@ return function(H)
         end)
     end
     local methods={"Tool","VirtualUser","VirtualInputManager"}
-    local function bossAttack(obj,root,v,tool)
+    local function equippedWeapon()
+        local ch,_,h=H.char()
+        if not ch or not h then return end
+        local tool=ch:FindFirstChild(c.weapon)
+        if tool and tool:IsA("Tool") then return tool end
+        local bag=H.player:FindFirstChild("Backpack")
+        tool=bag and bag:FindFirstChild(c.weapon)
+        if tool and tool:IsA("Tool") then
+            h:EquipTool(tool)
+            if tool.Parent==ch then return tool end
+        end
+    end
+    local function bossAttack(obj,root,v)
         local _,r,h=H.char()
         local enemyHum=obj:FindFirstChildOfClass("Humanoid")
         if not r or not h or not enemyHum then return false end
         local a=s.boss.attackState
         if not a or a.obj~=obj then
-            a={obj=obj,method=1,height=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0}
+            a={obj=obj,method=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0,nextDiagnostic=0}
             s.boss.attackState=a
+            H.log("Boss hover engaged: "..obj.Name)
         end
         local function safe()
             if not H.active(v) or s.priority~="Boss" or not r.Parent or not root.Parent
@@ -91,54 +104,64 @@ return function(H)
             if H.bossSafetyNeeded() then H.updatePriority(); return false end
             return true
         end
-        if not safe() then return false end
-        local now=os.clock()
-        if enemyHum.Health<a.lastHP then a.lastDamage=now end
-        a.lastHP=enemyHum.Health
-        if now-a.lastDamage>3 and now-a.lastSwitch>3 then
-            a.method=a.method%#methods+1
-            if a.method==1 then a.height=math.min(#c.bossHoverHeights,a.height+1) end
-            a.lastSwitch=now
-            H.log("Boss M1: no damage observed; trying "..methods[a.method].." at height "..c.bossHoverHeights[a.height])
-        end
-        local function target()
-            local face=root.CFrame.LookVector
-            local flat=Vector3.new(face.X,0,face.Z)
-            if flat.Magnitude<0.1 then flat=Vector3.new(0,0,1) end
-            return root.Position+Vector3.new(0,c.bossHoverHeights[a.height],0)-flat.Unit*2
-        end
-        if (r.Position-target()).Magnitude>18 then
-            if not H.fly(target(),v,obj) then return false end
-        end
-        local untilTime=os.clock()+c.bossM1Interval
+        local stopAt=os.clock()+0.8
         repeat
             if not safe() then return false end
-            local p=target()
-            local face=Vector3.new(root.Position.X,p.Y,root.Position.Z)
+            local dt=math.min(H.run.Heartbeat:Wait(),0.05)
+            if not safe() then return false end
+            local now=os.clock()
+            local p=root.Position
+            local desired=p+Vector3.new(0,c.bossHoverHeight,0)
+            local errorVector=desired-r.Position
+            local errorDistance=errorVector.Magnitude
+            local observedHeight=r.Position.Y-p.Y
+            local observedHorizontal=Vector3.new(r.Position.X-p.X,0,r.Position.Z-p.Z).Magnitude
+            -- Follow the moving target each frame, including during approach.
+            local nextPos=desired
+            if errorDistance>2 then
+                nextPos=r.Position+errorVector.Unit*math.min(c.speed*dt,errorDistance)
+            end
+            local facing=root.CFrame.LookVector
+            local flat=Vector3.new(facing.X,0,facing.Z)
+            if flat.Magnitude<0.1 then flat=Vector3.new(0,0,-1) end
             r.AssemblyLinearVelocity=Vector3.zero
             r.AssemblyAngularVelocity=Vector3.zero
-            r.CFrame=(face-p).Magnitude>0.1 and CFrame.lookAt(p,face) or CFrame.new(p)*r.CFrame.Rotation
-            local t=os.clock()
-            if t>=a.nextClick and safe() then
-                local method=methods[a.method]
-                local ok,err=clickM1(tool,root,method)
-                a.nextClick=t+c.bossM1Interval
-                H.status("attackMode","M1: "..method.." | Hover: "..c.bossHoverHeights[a.height].." studs")
-                if not ok then
-                    warn("[Boss M1]",method,err)
-                    a.method=a.method%#methods+1
-                    a.lastSwitch=t
-                end
+            r.CFrame=CFrame.lookAt(nextPos,nextPos+flat.Unit)
+            if now>=a.nextDiagnostic then
+                a.nextDiagnostic=now+2
+                H.status("hover","Hover target: "..c.bossHoverHeight.." | Actual: "..string.format("%.1f",observedHeight).." | XZ: "..string.format("%.1f",observedHorizontal))
+                print("[Boss hover]",obj.Name,"target",c.bossHoverHeight,"actual",observedHeight,"horizontal",observedHorizontal)
             end
-            H.run.Heartbeat:Wait()
-        until os.clock()>=untilTime
-        if os.clock()-a.lastDamage>8 then
-            H.status("attackMode","M1: "..methods[a.method].." | No damage observed")
-        end
+            if enemyHum.Health<a.lastHP then a.lastDamage=now end
+            a.lastHP=enemyHum.Health
+            if now>=a.nextClick and errorDistance<=3 and safe() then
+                a.nextClick=now+c.bossM1Interval
+                local tool=equippedWeapon()
+                if not tool then
+                    H.status("attackMode","Hover active | Weapon missing: "..c.weapon)
+                else
+                    if now-a.lastDamage>3 and now-a.lastSwitch>3 then
+                        a.method=a.method%#methods+1
+                        a.lastSwitch=now
+                    end
+                    local method=methods[a.method]
+                    local ok,err=clickM1(tool,root,method)
+                    H.status("attackMode","M1: "..method..(now-a.lastDamage>8 and " | No damage observed" or ""))
+                    if not ok then
+                        warn("[Boss M1]",method,err)
+                        a.method=a.method%#methods+1
+                        a.lastSwitch=now
+                    end
+                end
+            elseif errorDistance>3 then
+                H.status("movement","Approaching above boss | "..math.floor(errorDistance).." studs")
+            end
+        until os.clock()>=stopAt
         return true
     end
     function H.attack(obj,root,v)
         if not H.active(v) then return false end
+        if s.priority=="Boss" then return bossAttack(obj,root,v) end
         local ch,r,h=H.char()
         if not r or not h or h.Health<=0 then return false end
         local tool=ch:FindFirstChild(c.weapon)
@@ -148,7 +171,6 @@ return function(H)
             if tool and tool:IsA("Tool") then h:EquipTool(tool) end
         end
         if not tool or not tool:IsA("Tool") then H.status("movement","Weapon missing: "..c.weapon); return false end
-        if s.priority=="Boss" then return bossAttack(obj,root,v,tool) end
         local p=root.Position
         if (r.Position-p).Magnitude>7 then return H.fly(p+Vector3.new(0,0,4),v,obj) end
         local look=Vector3.new(p.X,r.Position.Y,p.Z)
