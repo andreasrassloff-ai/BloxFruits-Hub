@@ -17,3 +17,6 @@
 - Boss retreat below 40% HP; resume at 95% after retreat.
 - Sync Gacha cooldown from readable purchase response or new HUD text; otherwise retry after 10 minutes.
 - Preserve countdown when toggling Gacha off/on.
+
+### 2.8.3
+- Interpret Zioles two-component cooldown text as HH:MM, not MM:SS. Three-component time remains HH:MM:SS; explicitly named time units remain supported.
