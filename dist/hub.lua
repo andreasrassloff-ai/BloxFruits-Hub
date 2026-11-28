@@ -4,7 +4,7 @@ local H = {}
 ;(function()
 return function(H)
     H.config = {
-        placeId=4442272183, speed=120, speeds={60,80,120,180,240,320},
+        placeId=4442272183, thirdPlaceId=7449423635, sea=game.PlaceId==7449423635 and 3 or 2, speed=120, speeds={60,80,120,180,240,320},
         factory=true, collect=true, autoStore=true, dropFull=true, gacha=false, noClip=false, esp=true,
         alerts=true, highValue=true, fullMap=true, weapon="Electric Claw",
         bossRetreatHP=0.40, bossResumeHP=0.95, bossRetreatDistance=180,
@@ -47,6 +47,53 @@ return function(H)
             {name="Diamond",level=750,quest="Area1Quest",giver=Vector3.new(-427,73,1835),spawn=Vector3.new(-1569,199,-31)}
         }
     }
+    if H.config.sea==3 then
+        local c=H.config
+        c.cafePos=Vector3.new(-12471,375,-7552)
+        c.factoryPos=Vector3.new(-5036,315,-3179)
+        c.factoryInterval=4500
+        c.fallbackMobs={
+            {name="Skull Slayer",level=2575,quest="TikiQuest3",questIndex=2,mob=true,giver=Vector3.new(-16665,105,1580),spawn=Vector3.new(-16855,122,1478)},
+            {name="Serpent Hunter",level=2550,quest="TikiQuest3",questIndex=1,mob=true,giver=Vector3.new(-16665,105,1580),spawn=Vector3.new(-16521,106,1489)},
+            {name="Isle Champion",level=2525,quest="TikiQuest2",questIndex=2,mob=true,giver=Vector3.new(-16542,56,1044),spawn=Vector3.new(-16849,22,1041)},
+            {name="Sun-kissed Warrior",level=2500,quest="TikiQuest2",questIndex=1,mob=true,giver=Vector3.new(-16542,56,1044),spawn=Vector3.new(-16542,106,1044)},
+            {name="Island Boy",level=2475,quest="TikiQuest1",questIndex=2,mob=true,giver=Vector3.new(-16550,56,-180),spawn=Vector3.new(-16912,12,-133)},
+            {name="Isle Outlaw",level=2450,quest="TikiQuest1",questIndex=1,mob=true,giver=Vector3.new(-16550,56,-180),spawn=Vector3.new(-16163,12,-96)},
+            {name="Snow Demon",level=2425,quest="CandyQuest1",questIndex=2,mob=true,giver=Vector3.new(-1149,14,-14446),spawn=Vector3.new(-916,17,-14639)},
+            {name="Candy Pirate",level=2400,quest="CandyQuest1",questIndex=1,mob=true,giver=Vector3.new(-1149,14,-14446),spawn=Vector3.new(-1438,17,-14386)},
+            {name="Candy Rebel",level=2375,quest="ChocQuest2",questIndex=2,mob=true,giver=Vector3.new(151,24,-12775),spawn=Vector3.new(48,26,-13029)},
+            {name="Sweet Thief",level=2350,quest="ChocQuest2",questIndex=1,mob=true,giver=Vector3.new(151,24,-12775),spawn=Vector3.new(-140,26,-12652)},
+            {name="Chocolate Bar Battler",level=2325,quest="ChocQuest1",questIndex=2,mob=true,giver=Vector3.new(232,24,-12200),spawn=Vector3.new(701,26,-12708)},
+            {name="Cocoa Warrior",level=2300,quest="ChocQuest1",questIndex=1,mob=true,giver=Vector3.new(232,24,-12200),spawn=Vector3.new(168,26,-12239)},
+            {name="Head Baker",level=2275,quest="CakeQuest2",questIndex=2,mob=true,giver=Vector3.new(-1928,38,-12841),spawn=Vector3.new(-2252,52,-13033)},
+            {name="Baking Staff",level=2250,quest="CakeQuest2",questIndex=1,mob=true,giver=Vector3.new(-1928,38,-12841),spawn=Vector3.new(-1980,37,-12984)},
+            {name="Cake Guard",level=2225,quest="CakeQuest1",questIndex=2,mob=true,giver=Vector3.new(-2022,37,-12031),spawn=Vector3.new(-1418,37,-12256)},
+            {name="Cookie Crafter",level=2200,quest="CakeQuest1",questIndex=1,mob=true,giver=Vector3.new(-2022,37,-12031),spawn=Vector3.new(-2322,37,-12217)},
+            {name="Ice Cream Commander",level=2150,quest="IceCreamIslandQuest",questIndex=2,mob=true,giver=Vector3.new(-819,65,-10967),spawn=Vector3.new(-790,209,-11010)},
+            {name="Ice Cream Chef",level=2125,quest="IceCreamIslandQuest",questIndex=1,mob=true,giver=Vector3.new(-819,65,-10967),spawn=Vector3.new(-790,209,-11010)},
+            {name="Peanut President",level=2100,quest="NutsIslandQuest",questIndex=2,mob=true,giver=Vector3.new(-2106,37,-10196),spawn=Vector3.new(-2151,122,-10359)},
+            {name="Peanut Scout",level=2075,quest="NutsIslandQuest",questIndex=1,mob=true,giver=Vector3.new(-2106,37,-10196),spawn=Vector3.new(-2151,122,-10359)},
+            {name="Posessed Mummy",level=2050,quest="HauntedQuest2",questIndex=2,mob=true,giver=Vector3.new(-9517,178,6078),spawn=Vector3.new(-9546,70,6340)},
+            {name="Demonic Soul",level=2025,quest="HauntedQuest2",questIndex=1,mob=true,giver=Vector3.new(-9517,178,6078),spawn=Vector3.new(-9712,205,6193)},
+            {name="Living Zombie",level=2000,quest="HauntedQuest1",questIndex=2,mob=true,giver=Vector3.new(-9481,142,5566),spawn=Vector3.new(-10104,239,6180)},
+            {name="Reborn Skeleton",level=1975,quest="HauntedQuest1",questIndex=1,mob=true,giver=Vector3.new(-9481,142,5566),spawn=Vector3.new(-8762,183,6168)},
+            {name="Musketeer Pirate",level=1925,quest="DeepForestIsland2",questIndex=2,mob=true,giver=Vector3.new(-12682,391,-9902),spawn=Vector3.new(-13292,520,-9905)},
+            {name="Jungle Pirate",level=1900,quest="DeepForestIsland2",questIndex=1,mob=true,giver=Vector3.new(-12682,391,-9902),spawn=Vector3.new(-12267,460,-10277)},
+            {name="Mythological Pirate",level=1850,quest="DeepForestIsland",questIndex=2,mob=true,giver=Vector3.new(-13233,332,-7626),spawn=Vector3.new(-13509,582,-6985)},
+            {name="Forest Pirate",level=1825,quest="DeepForestIsland",questIndex=1,mob=true,giver=Vector3.new(-13233,332,-7626),spawn=Vector3.new(-13489,400,-7770)},
+            {name="Fishman Captain",level=1800,quest="DeepForestIsland3",questIndex=2,mob=true,giver=Vector3.new(-10583,332,-8759),spawn=Vector3.new(-10789,427,-9131)},
+            {name="Fishman Raider",level=1775,quest="DeepForestIsland3",questIndex=1,mob=true,giver=Vector3.new(-10583,332,-8758),spawn=Vector3.new(-10553,521,-8177)},
+            {name="Marine Rear Admiral",level=1725,quest="MarineTreeIsland",questIndex=2,mob=true,giver=Vector3.new(2180,29,-6740),spawn=Vector3.new(3294,385,-7049)},
+            {name="Marine Commodore",level=1700,quest="MarineTreeIsland",questIndex=1,mob=true,giver=Vector3.new(2180,29,-6740),spawn=Vector3.new(2198,129,-7110)},
+            {name="Venomous Assailant",level=1650,quest="VenomCrewQuest",questIndex=2,mob=true,giver=Vector3.new(5206,1004,748),spawn=Vector3.new(5255,1004,345)},
+            {name="Hydra Enforcer",level=1625,quest="VenomCrewQuest",questIndex=1,mob=true,giver=Vector3.new(5206,1004,748),spawn=Vector3.new(4547,1003,334)},
+            {name="Dragon Crew Archer",level=1600,quest="DragonCrewQuest",questIndex=2,mob=true,giver=Vector3.new(6750,127,-711),spawn=Vector3.new(6669,481,329)},
+            {name="Dragon Crew Warrior",level=1575,quest="DragonCrewQuest",questIndex=1,mob=true,giver=Vector3.new(6750,127,-711),spawn=Vector3.new(6710,52,-1139)},
+            {name="Pistol Billionaire",level=1525,quest="PiratePortQuest",questIndex=2,mob=true,giver=Vector3.new(-290,44,5580),spawn=Vector3.new(-237,217,6006)},
+            {name="Pirate Millionaire",level=1500,quest="PiratePortQuest",questIndex=1,mob=true,giver=Vector3.new(-290,44,5580),spawn=Vector3.new(-436,190,5551)}
+        }
+        c.bosses={}
+    end
     H.state={running=true,mode="None",priority="None",epoch=0,history={},connections={},
         fruits={},fruitRetries={},fruitSeen={},chests={},memory={},retries={},markers={},collisions={},
         counts={fruits=0,collected=0,stored=0,dropped=0,chests=0,bosses=0,mobs=0,cores=0,gacha=0},
@@ -366,7 +413,7 @@ return function(H)
     function H.fly(target,v,obj)
         -- Cursed Ship is a separate streamed area. Use its regular entrance when crossing regions.
         local _,currentRoot=H.char()
-        if currentRoot and H.active(v) then
+        if c.sea==2 and currentRoot and H.active(v) then
             local inside=currentRoot.Position.Z>25000
             local goingInside=target.Z>25000
             if inside~=goingInside then
@@ -972,7 +1019,8 @@ return function(H)
             local key=string.format("%d:%d:%d",math.floor(p.X/10),math.floor(p.Y/10),math.floor(p.Z/10))
             if not used[key] then used[key]=true; table.insert(s.route,p) end
         end
-        for _,b in ipairs(c.bosses) do
+        local areas=c.sea==3 and c.fallbackMobs or c.bosses
+        for _,b in ipairs(areas) do
             for _,p in ipairs({b.giver,b.spawn}) do
                 for x=-2,2 do for z=-2,2 do add(Vector3.new(p.X+x*650,math.max(150,p.Y+35),p.Z+z*650)) end end
             end
@@ -1012,9 +1060,9 @@ return function(H)
     function H.startFactory(source,open)
         local now=os.clock()
         if not c.factory or f.active or now-f.lastTrigger<360 then return end
-        f.active=true; f.lastTrigger=now; f.opens=now+(open and 0 or 30); f.deadline=f.opens+300
+        f.active=true; f.lastTrigger=now; f.opens=now+(open and 0 or (c.sea==3 and 20 or 30)); f.deadline=f.opens+300
         f.seen=false; f.missing=nil; f.lastHum=nil; f.attackState=nil; f.retreating=false; f.engaged=false; f.corePos=nil
-        H.notify("Factory raid",source)
+        H.notify(c.sea==3 and "Castle Raid" or "Factory raid",source)
         H.updatePriority()
     end
     function H.endFactory(reason,confirmed)
@@ -1028,6 +1076,12 @@ return function(H)
     local function inspect(t)
         if not s.running or type(t)~="string" then return end
         local n=t:lower()
+        if c.sea==3 then
+            if n:find("pirates have been spotted approaching the castle",1,true) then H.startFactory("Castle raid announcement",false)
+            elseif n:find("pirates have stopped raiding",1,true) or n:find("pirates have been defeated",1,true)
+                or n:find("pirate raid has ended",1,true) then H.endFactory("Castle Raid ended",true) end
+            return
+        end
         if n:find("breaching the factory",1,true) then H.startFactory("Announcement",false)
         elseif n:find("factory",1,true) and (n:find("destroyed",1,true) or n:find("malfunctioned",1,true) or n:find("failed",1,true)) then H.endFactory("Raid ended",true) end
     end
@@ -1046,7 +1100,7 @@ return function(H)
         end)
     end
     function H.factoryWatch()
-        if c.factory and not f.active and H.enemy("Core","Factory Core") then H.startFactory("Core detected",true) end
+        if c.sea==2 and c.factory and not f.active and H.enemy("Core","Factory Core") then H.startFactory("Core detected",true) end
         if f.active and os.clock()>=f.deadline then H.endFactory("Raid timeout",false) end
     end
     function H.factorySafetyNeeded()
@@ -1077,7 +1131,61 @@ return function(H)
             H.status("factory","HP recovered; resuming")
         else task.wait(0.25) end
     end
+    local function raidEnemy()
+        local folder=H.world:FindFirstChild("Enemies")
+        local _,playerRoot=H.char()
+        if not folder then return end
+        local best,bestHum,bestRoot,dist
+        for _,o in ipairs(folder:GetChildren()) do
+            if o:IsA("Model") then
+                local n=o.Name:lower()
+                local h=o:FindFirstChildOfClass("Humanoid")
+                local r=o:FindFirstChild("HumanoidRootPart")
+                if h and r and h.Health>0 and (r.Position-c.factoryPos).Magnitude<900
+                    and not n:find("rip_indra",1,true) and not n:find("raid boss",1,true)
+                    and not n:find("elite",1,true) and not n:find("diablo",1,true)
+                    and not n:find("urban",1,true) and not n:find("deandre",1,true) then
+                    local d=playerRoot and (r.Position-playerRoot.Position).Magnitude or 0
+                    if not dist or d<dist then best,bestHum,bestRoot,dist=o,h,r,d end
+                end
+            end
+        end
+        return best,bestHum,bestRoot
+    end
+    local function castleStep(v)
+        if not f.active then return end
+        local _,p=H.char()
+        if not p then return end
+        if (p.Position-c.factoryPos).Magnitude>1000 then
+            H.status("factory","Flying to Castle on the Sea")
+            H.fly(c.factoryPos,v)
+            return
+        end
+        if f.lastHum and f.lastHum.Health<=0 then
+            s.counts.raidKills=(s.counts.raidKills or 0)+1
+            f.lastHum=nil; f.engaged=false
+        end
+        local o,h,r=raidEnemy()
+        if o then
+            f.seen=true; f.missing=nil; f.lastHum=h; f.engaged=true; f.corePos=r.Position
+            if H.factorySafetyNeeded() then H.updatePriority(); return end
+            H.status("factory","Castle Raid: "..o.Name)
+            H.status("coreHP",string.format("Pirate HP: %.0f / %.0f",h.Health,h.MaxHealth))
+            H.attack(o,r,v)
+        else
+            H.releaseBossPose()
+            f.engaged=false
+            if f.seen then
+                f.missing=f.missing or os.clock()
+                if os.clock()-f.missing>20 then H.endFactory("No raid pirates detected",false); return end
+            end
+            H.status("factory","Waiting for raid pirates")
+            if (p.Position-c.factoryPos).Magnitude>100 then H.fly(c.factoryPos,v) end
+            task.wait(0.5)
+        end
+    end
     function H.factoryStep(v)
+        if c.sea==3 then return castleStep(v) end
         if not f.active then return end
         if f.lastHum and f.lastHum.Health<=0 then s.counts.cores+=1; H.endFactory("Core destroyed",true); return end
         local o,h,r=H.enemy("Core","Factory Core")
@@ -1450,7 +1558,7 @@ return function(H)
     local function travel(v)
         local o,p=find()
         if not o then
-            H.status("gacha","Flying to cafe")
+            H.status("gacha",c.sea==3 and "Flying to Mansion" or "Flying to cafe")
             if not H.fly(c.cafePos,v) then return false end
             for _=1,20 do
                 if not H.active(v) then return false end
@@ -1972,7 +2080,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.21",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,(c.sea==3 and "THIRD SEA HUB" or "SECOND SEA HUB").." | V2.8.22",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -2000,10 +2108,10 @@ return function(H)
         button(frame,"X",UDim2.fromOffset(28,26),UDim2.fromOffset(400,7),function() U.gui:Destroy() end)
         H.connect(U.gui.Destroying,H.shutdown)
         line("session","Connected: --"); line("server","Server age: unknown"); line("priority","Priority: None",green)
-        heading("FACTORY",red); setting("factory","Auto Factory",function() if not c.factory then H.endFactory("Disabled",false) end end)
+        heading(c.sea==3 and "CASTLE RAID" or "FACTORY",red); setting("factory",c.sea==3 and "Auto Castle Raid" or "Auto Factory",function() if not c.factory then H.endFactory("Disabled",false) end end)
         line("factoryTimer","Next Factory: Unknown",gold); line("factory","Waiting for announcement"); line("coreHP","Core HP: --")
         line("factoryAttack","Core M1: idle",nil,35); line("factoryHover","Core hover: idle",nil,35)
-        wide("Confirm Factory End",function() s.factory.lastEnd=os.clock() end)
+        wide((c.sea==3 and "Confirm Castle Raid End" or "Confirm Factory End"),function() s.factory.lastEnd=os.clock() end)
         heading("FRUITS",green); setting("collect","Auto Collect Fruit"); setting("autoStore","Auto Store Fruit"); setting("dropFull","Drop if Storage Full"); line("store","Store: idle",nil,35); line("storeStats","Stored: 0 | Dropped: 0"); line("collect","Waiting for fruit"); line("fruitCount","Detected: 0"); line("fruitTimer","Next Fruit: Unknown",gold)
         setting("alerts","Alerts"); setting("esp","Fruit ESP",function() for o in pairs(s.fruits) do if c.esp then H.marker(o) else H.removeMarker(o) end end end)
         wide("Confirm Fruit Spawn",function() s.lastFruit=os.clock(); s.fruitAlerted=false end)
@@ -2052,14 +2160,14 @@ return function(H)
         U.speed.Text="Speed: "..c.speed; U.weapon.Text="Weapon: "..c.weapon; U.interval.Text="Spawn interval: "..(c.fruitInterval / 60) .. " min"
         local connected=H.world.DistributedGameTime
         U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
-        U.priority.Text="Priority: "..s.priority
+        U.priority.Text="Priority: "..(c.sea==3 and s.priority=="Factory" and "Castle Raid" or s.priority)
         local level=H.data("Level")
         U.farmLevel.Text="Your level: "..tostring(level or "Waiting for level")
         U.levelSource.Text=level and ("Source: "..tostring(s.levelSource or "--")) or "Source: not detected"
         local _,_,hum=H.char()
         U.playerHP.Text=hum and string.format("Player HP: %.0f / %.0f",hum.Health,hum.MaxHealth) or "Player HP: --"
         U.bossSafety.Text=s.boss.retreating and "Emergency retreat / HP recovery" or ("Combat safety: "..math.floor(c.bossRetreatHP*100).."% retreat / "..math.floor(c.bossResumeHP*100).."% resume")
-        U.factoryTimer.Text=f.active and (now<f.opens and "Opens in: "..H.fmt(f.opens-now) or "Raid estimate: "..H.fmt(f.deadline-now)) or (f.lastEnd and "Next Factory ~ "..H.fmt(c.factoryInterval-(now-f.lastEnd)) or "Next Factory: Unknown")
+        U.factoryTimer.Text=f.active and (now<f.opens and "Opens in: "..H.fmt(f.opens-now) or "Raid estimate: "..H.fmt(f.deadline-now)) or (f.lastEnd and (c.sea==3 and "Next Castle Raid ~ " or "Next Factory ~ ")..H.fmt(c.factoryInterval-(now-f.lastEnd)) or (c.sea==3 and "Next Castle Raid: Unknown" or "Next Factory: Unknown"))
         U.fruitTimer.Text=s.lastFruit and "Next Fruit ~ "..H.fmt(c.fruitInterval-(now-s.lastFruit)) or "Next Fruit: Unknown"
         if s.lastFruit and now-s.lastFruit>=c.fruitInterval and not s.fruitAlerted then s.fruitAlerted=true; H.notify("Fruit timer","Expected spawn window") end
         U.balance.Text="Beli: "..tostring(H.data("Beli") or "Unknown"); U.price.Text="Estimated price: "..tostring(H.price() or "Unknown")
@@ -2103,12 +2211,12 @@ end)()(H)
 -- main
 ;(function()
 return function(H)
-    if game.PlaceId~=H.config.placeId then warn("[Hub 2.8] Second Sea required"); return end
+    if game.PlaceId~=H.config.placeId and game.PlaceId~=H.config.thirdPlaceId then warn("[Hub 2.8] Second or Third Sea required"); return end
     H.buildUI()
     H.startMovement()
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.21","Independent player level detection")
+    H.notify("Sea "..H.config.sea.." Hub V2.8.22","Sea detection and Castle Raid")
 end
 end)()(H)
