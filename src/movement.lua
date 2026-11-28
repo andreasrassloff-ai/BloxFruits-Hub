@@ -26,7 +26,7 @@ return function(H)
     end
     local function holdBossPose()
         local pose=s.boss.pose
-        if not pose or not s.running or s.priority~="Boss" or pose.epoch~=s.epoch or not pose.r.Parent or not pose.h.Parent or pose.h.Health<=0 then return end
+        if not pose or not s.running or s.priority~=pose.mode or pose.epoch~=s.epoch or not pose.r.Parent or not pose.h.Parent or pose.h.Health<=0 then return end
         if not pose.target or not pose.target.Parent then return end
         if pose.h.MaxHealth<=0 or pose.h.Health/pose.h.MaxHealth<c.bossRetreatHP then return end
         local p=pose.r.Position
@@ -120,24 +120,28 @@ return function(H)
         end
     end
     local function bossAttack(obj,root,v)
+        local mode=s.priority
+        local state=mode=="Factory" and s.factory or s.boss
+        local statusKey=mode=="Factory" and "factoryAttack" or "attackMode"
+        local hoverKey=mode=="Factory" and "factoryHover" or "hover"
         local _,r,h=H.char()
         local enemyHum=obj:FindFirstChildOfClass("Humanoid")
         if not r or not h or not enemyHum then return false end
-        local a=s.boss.attackState
+        local a=state.attackState
         if not a or a.obj~=obj then
             a={obj=obj,method=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0,nextDiagnostic=0,clicks=0}
-            s.boss.attackState=a
-            H.log("Boss hover engaged: "..obj.Name)
+            state.attackState=a
+            H.log(mode.." hover engaged: "..obj.Name)
         end
         local function safe()
-            if not H.active(v) or s.priority~="Boss" or not r.Parent or not root.Parent
+            if not H.active(v) or s.priority~=mode or not r.Parent or not root.Parent
                 or not obj:IsDescendantOf(H.world) or h.Health<=0 or enemyHum.Health<=0 then return false end
-            if H.bossSafetyNeeded() then H.updatePriority(); return false end
+            if (mode=="Boss" and H.bossSafetyNeeded()) or (mode=="Factory" and H.factorySafetyNeeded()) then H.updatePriority(); return false end
             return true
         end
-        if not s.boss.pose or s.boss.pose.h~=h then
+        if not s.boss.pose or s.boss.pose.h~=h or s.boss.pose.epoch~=v or s.boss.pose.target~=root then
             H.releaseBossPose()
-            s.boss.pose={h=h,r=r,autoRotate=h.AutoRotate,epoch=v,target=root}
+            s.boss.pose={h=h,r=r,autoRotate=h.AutoRotate,epoch=v,target=root,mode=mode}
         end
         h.AutoRotate=false
         local stopAt=os.clock()+1.5
@@ -170,8 +174,8 @@ return function(H)
             r.CFrame=CFrame.lookAt(nextPos,nextPos-Vector3.new(0,1,0),heading)
             if now>=a.nextDiagnostic then
                 a.nextDiagnostic=now+2
-                H.status("hover",string.format("Height %.1f / %d | Pitch %.0f / 90",observedHeight,c.bossHoverHeight,observedPitch))
-                print("[Boss hover]",obj.Name,"target",c.bossHoverHeight,"actual",observedHeight,"horizontal",observedHorizontal,"pitch",observedPitch,"clicks",a.clicks)
+                H.status(hoverKey,string.format("Height %.1f / %d | Pitch %.0f / 90",observedHeight,c.bossHoverHeight,observedPitch))
+                print("[Combat hover]",mode,obj.Name,"target",c.bossHoverHeight,"actual",observedHeight,"horizontal",observedHorizontal,"pitch",observedPitch,"clicks",a.clicks)
             end
             if enemyHum.Health<a.lastHP then a.lastDamage=now end
             a.lastHP=enemyHum.Health
@@ -179,7 +183,7 @@ return function(H)
                 a.nextClick=now+c.bossM1Interval
                 local tool=equippedWeapon()
                 if not tool then
-                    H.status("attackMode","Hover active | Weapon missing: "..c.weapon)
+                    H.status(statusKey,"Hover active | Weapon missing: "..c.weapon)
                 else
                     if now-a.lastDamage>3 and now-a.lastSwitch>3 then
                         a.method=a.method%#methods+1
@@ -188,9 +192,9 @@ return function(H)
                     local method=methods[a.method]
                     local ok,err=clickM1(tool,root,method)
                     if ok then a.clicks+=1 end
-                    H.status("attackMode","M1: "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
+                    H.status(statusKey,"M1: "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
                     if not ok then
-                        warn("[Boss M1]",method,err)
+                        warn("[Combat M1]",mode,method,err)
                         a.method=a.method%#methods+1
                         a.lastSwitch=now
                     end
@@ -203,7 +207,7 @@ return function(H)
     end
     function H.attack(obj,root,v)
         if not H.active(v) then return false end
-        if s.priority=="Boss" then return bossAttack(obj,root,v) end
+        if s.priority=="Boss" or s.priority=="Factory" then return bossAttack(obj,root,v) end
         local ch,r,h=H.char()
         if not r or not h or h.Health<=0 then return false end
         local tool=ch:FindFirstChild(c.weapon)
