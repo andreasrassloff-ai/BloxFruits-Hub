@@ -69,3 +69,6 @@
 
 ### 2.8.19
 - Replace Auto Boss Quest with Auto Level / Quest Farm. Cover 22 regular Second Sea quests and six configured boss quests; choose highest eligible level, considering bosses only when alive. Re-evaluate as player level increases. Add Cursed Ship region entrance handling. Quest coordinates and entrance calls from community references; live behavior untested.
+
+### 2.8.20
+- Detect newly displayed roll result overlays in addition to NPC dialogue; wait for late reveal animation and attempt recognized close/continue buttons. Keep Gacha job busy through cleanup so Auto Store follows. If cleanup remains unconfirmed after bounded attempts, allow storage to try rather than block indefinitely. UI layout and input support untested live.
