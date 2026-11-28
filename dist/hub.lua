@@ -147,6 +147,39 @@ end)()(H)
 ;(function()
 return function(H)
     local s,c=H.state,H.config
+    -- Prevent accidental chair seating only while an automated job is active.
+    local seatedState=Enum.HumanoidStateType.Seated
+    function H.restoreSeat()
+        local saved=s.seatGuard
+        s.seatGuard=nil
+        if saved and saved.h.Parent then
+            pcall(function() saved.h:SetStateEnabled(seatedState,saved.enabled) end)
+        end
+    end
+    function H.ensureUnseated()
+        if not s.running or s.priority=="None" then
+            H.restoreSeat()
+            return
+        end
+        local _,r,h=H.char()
+        if not h or h.Health<=0 then H.restoreSeat(); return end
+        if not s.seatGuard or s.seatGuard.h~=h then
+            H.restoreSeat()
+            s.seatGuard={h=h,enabled=h:GetStateEnabled(seatedState)}
+        end
+        local wasSeated=h.Sit or h.SeatPart~=nil or h:GetState()==seatedState
+        if h:GetStateEnabled(seatedState) then h:SetStateEnabled(seatedState,false) end
+        if wasSeated then
+            h.Sit=false
+            h:ChangeState(Enum.HumanoidStateType.GettingUp)
+            if r then r.AssemblyLinearVelocity=Vector3.zero; r.AssemblyAngularVelocity=Vector3.zero end
+            local now=os.clock()
+            if not s.lastSeatNotice or now-s.lastSeatNotice>3 then
+                s.lastSeatNotice=now
+                H.log("Anti-Seat: released character from seat")
+            end
+        end
+    end
     function H.releaseBossPose()
         local pose=s.boss.pose
         if not pose then return end
@@ -182,6 +215,8 @@ return function(H)
         pose.r.CFrame=CFrame.lookAt(p,p-Vector3.new(0,1,0),pose.heading or Vector3.new(0,0,-1))
     end
     function H.startMovement()
+        H.connect(H.run.PreSimulation,H.ensureUnseated)
+        H.connect(H.player.CharacterRemoving,H.restoreSeat)
         H.connect(H.run.PreSimulation,holdBossPose)
         H.connect(H.run.RenderStepped,holdBossPose)
         H.connect(H.run.Stepped,function()
@@ -198,12 +233,14 @@ return function(H)
         H.connect(H.player.CharacterRemoving,H.restoreClip)
     end
     function H.fly(target,v,obj)
+        H.ensureUnseated()
         local started,progress,best=os.clock(),os.clock(),math.huge
         local _,initial=H.char()
         while H.active(v) do
             if s.priority=="Boss" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
             local _,r,h=H.char()
             if not r or r~=initial or not h or h.Health<=0 then return false end
+            H.ensureUnseated()
             if obj and not obj:IsDescendantOf(H.world) then return false end
             local delta=target-r.Position
             local d=delta.Magnitude
@@ -354,6 +391,7 @@ return function(H)
     end
     function H.attack(obj,root,v)
         if not H.active(v) then return false end
+        H.ensureUnseated()
         if s.priority=="Boss" or s.priority=="Factory" then return bossAttack(obj,root,v) end
         local ch,r,h=H.char()
         if not r or not h or h.Health<=0 then return false end
@@ -1341,7 +1379,7 @@ return function(H)
     end
     function H.shutdown()
         if not s.running then return end
-        s.running=false; s.epoch+=1; H.stop(); H.restoreClip()
+        s.running=false; s.epoch+=1; H.stop(); H.restoreClip(); H.restoreSeat()
         for _,conn in ipairs(s.connections) do conn:Disconnect() end
     end
     function H.startLoops()
@@ -1410,7 +1448,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.12",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.13",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1543,6 +1581,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.12","Forgotten Island fallback quest farming")
+    H.notify("Second Sea Hub V2.8.13","Anti-Seat protection during automated jobs")
 end
 end)()(H)
