@@ -36,3 +36,6 @@
 
 ### 2.8.8
 - Hold the face-down rotation before simulation and rendering while boss pose is active; preserve HP/priority guards. Default 6-stud height, 4-stud option. M1 attempts every 0.20 seconds near target, use available click input, log accepted calls and measured pitch. Calls are not proof of damage; live behavior untested.
+
+### 2.8.9
+- Factory Core now uses shared face-down hover and M1 combat, with separate attack state and diagnostics. Detect Core or Factory Core in Enemies. Factory-specific retreat below 40% HP and resume at 95%; safety overrides normal jobs. No live test or guaranteed raid reward.
