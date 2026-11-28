@@ -1,6 +1,19 @@
 return function(H)
     local s,c=H.state,H.config
+    function H.releaseBossPose()
+        local pose=s.boss.pose
+        if not pose then return end
+        s.boss.pose=nil
+        if pose.h.Parent then pose.h.AutoRotate=pose.autoRotate end
+        if pose.r.Parent then
+            local p=pose.r.Position
+            local heading=pose.heading or Vector3.new(0,0,-1)
+            pose.r.CFrame=CFrame.lookAt(p,p+heading)
+            pose.r.AssemblyAngularVelocity=Vector3.zero
+        end
+    end
     function H.stop()
+        H.releaseBossPose()
         local _,r,h=H.char()
         if r then r.AssemblyLinearVelocity=Vector3.zero; r.AssemblyAngularVelocity=Vector3.zero end
         if r and h then h:MoveTo(r.Position) end
@@ -104,7 +117,12 @@ return function(H)
             if H.bossSafetyNeeded() then H.updatePriority(); return false end
             return true
         end
-        local stopAt=os.clock()+0.8
+        if not s.boss.pose or s.boss.pose.h~=h then
+            H.releaseBossPose()
+            s.boss.pose={h=h,r=r,autoRotate=h.AutoRotate}
+        end
+        h.AutoRotate=false
+        local stopAt=os.clock()+1.5
         repeat
             if not safe() then return false end
             local dt=math.min(H.run.Heartbeat:Wait(),0.05)
@@ -126,10 +144,14 @@ return function(H)
             if flat.Magnitude<0.1 then flat=Vector3.new(0,0,-1) end
             r.AssemblyLinearVelocity=Vector3.zero
             r.AssemblyAngularVelocity=Vector3.zero
-            r.CFrame=CFrame.lookAt(nextPos,nextPos+flat.Unit)
+            local heading=flat.Unit
+            s.boss.pose.heading=heading
+            h.AutoRotate=false
+            -- Face downward with the body horizontal; a horizontal up reference avoids a degenerate vertical lookAt.
+            r.CFrame=CFrame.lookAt(nextPos,nextPos-Vector3.new(0,1,0),heading)
             if now>=a.nextDiagnostic then
                 a.nextDiagnostic=now+2
-                H.status("hover","Hover target: "..c.bossHoverHeight.." | Actual: "..string.format("%.1f",observedHeight).." | XZ: "..string.format("%.1f",observedHorizontal))
+                H.status("hover","Face down | Target: "..c.bossHoverHeight.." | Actual: "..string.format("%.1f",observedHeight).." | XZ: "..string.format("%.1f",observedHorizontal))
                 print("[Boss hover]",obj.Name,"target",c.bossHoverHeight,"actual",observedHeight,"horizontal",observedHorizontal)
             end
             if enemyHum.Health<a.lastHP then a.lastDamage=now end
