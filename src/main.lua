@@ -5,5 +5,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8","Modular build initialized")
+    H.notify("Second Sea Hub V2.8.2","Gacha cooldown sync / HP-only boss safety")
 end
