@@ -91,22 +91,26 @@ return function(H)
         local k=H.norm(key or "")
         local secondsKey=k=="cooldownremaining" or k=="remainingcooldown" or k=="remainingseconds"
             or k=="cooldownseconds" or k=="retryafter" or k=="retryafterseconds"
-            or k=="secondsremaining" or k=="timeremaining" or k=="remainingtime"
+            or k=="secondsremaining"
         local msKey=k=="remainingmilliseconds" or k=="cooldownremainingms" or k=="retryafterms"
+        local minuteKey=k=="remainingminutes" or k=="cooldownminutes" or k=="retryafterminutes"
         if type(value)=="number" then
-            if msKey then value=value/1000 end
-            if (secondsKey or msKey) and value>=0 and value<=c.gachaInterval then return math.max(1,math.ceil(value)) end
+            if msKey then value=value/1000 elseif minuteKey then value=value*60 end
+            if (secondsKey or msKey or minuteKey) and value>=0 and value<=c.gachaInterval then
+                print("[Gacha time field]",key,value,"seconds")
+                return math.max(1,math.ceil(value))
+            end
             if k=="nextrollat" or k=="nextpurchaseat" or k=="cooldownendsat" then
                 if value>1e12 then value=value/1000 end
                 local remaining=value-os.time()
                 if remaining>=0 and remaining<=c.gachaInterval then return math.max(1,math.ceil(remaining)) end
             end
         elseif type(value)=="string" then
-            if secondsKey or msKey then
+            if secondsKey or msKey or minuteKey then
                 local number=tonumber(value)
                 if number then return cooldownFromResponse(number,depth+1,seen,key) end
             end
-            return duration(value,secondsKey or msKey or k=="cooldown")
+            return duration(value,secondsKey or msKey or minuteKey or k=="cooldown" or k=="remainingtime" or k=="timeremaining")
         elseif type(value)=="table" and not seen[value] then
             seen[value]=true
             local best
@@ -133,14 +137,18 @@ return function(H)
         return out
     end
     local function hudCooldown(before)
-        local best
+        local best,raw
         for o,t in pairs(hudText()) do
             if before[o]~=t then
-                local n=duration(t,false)
-                if n and (not best or n>best) then best=n end
+                local lower=t:lower()
+                local path=o:GetFullName():lower()
+                local related=path:find("gacha",1,true) or path:find("zioles",1,true)
+                    or lower:find("gacha",1,true) or lower:find("zioles",1,true)
+                local n=duration(t,related~=nil)
+                if n and (not best or n>best) then best=n; raw=t end
             end
         end
-        return best
+        return best,raw
     end
     local function syncCooldown(n,source)
         g.nextAttempt=os.clock()+n+2
@@ -167,19 +175,21 @@ return function(H)
         local response=table.pack(request())
         local ok,result=response[1],response[2]
         print("[Gacha response]",table.unpack(response,1,response.n))
-        local remaining=cooldownFromResponse(response,0,{})
-        local source=remaining and "Server" or nil
+        local serverRemaining=cooldownFromResponse(response,0,{})
+        local hudRemaining,hudRaw
         local item,name
         for _=1,16 do
             if not s.running then return end
             task.wait(0.5)
             item,name=H.newFruit(before)
-            if not remaining then
-                remaining=hudCooldown(beforeHUD)
-                if remaining then source="Game HUD" end
-            end
-            if item or remaining then break end
+            local n,raw=hudCooldown(beforeHUD)
+            if n and (not hudRemaining or n>hudRemaining) then hudRemaining=n; hudRaw=raw end
+            if item then break end
         end
+        local remaining=hudRemaining or serverRemaining
+        local source=hudRemaining and "Game HUD" or (serverRemaining and "Server" or nil)
+        if hudRaw then print("[Gacha raw HUD]",hudRaw) end
+        print("[Gacha parsed seconds] HUD:",hudRemaining,"Server:",serverRemaining,"Selected:",remaining)
         local after=H.data("Beli")
         local spent=after and after<money
         if item and spent then s.counts.gacha+=1; H.notify("Random fruit",name) end
