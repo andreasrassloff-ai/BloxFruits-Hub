@@ -1000,7 +1000,8 @@ return function(H)
             local n=H.norm(o.Name)
             if n:find("dialog",1,true) or n:find("prompt",1,true)
                 or n:find("questoffer",1,true) or n:find("questselection",1,true)
-                or n:find("notification",1,true) or n:find("chat",1,true) then
+                or n:find("notification",1,true) or n:find("chat",1,true)
+                or n:find("gacha",1,true) or n:find("zioles",1,true) then
                 return false,false
             end
             if n:find("quest",1,true) or n:find("objective",1,true) then tracked=true end
@@ -1282,6 +1283,13 @@ return function(H)
             b.owned=nil; b.wait=nil; b.selected=nil
         end
         b.selected=info
+        if info.mob then
+            local _,root=H.char()
+            if root and (root.Position-info.giver).Magnitude>1800 then
+                H.status("boss","Returning to Forgotten Island: "..info.name)
+                if not H.fly(info.giver+Vector3.new(0,3,0),v) then return end
+            end
+        end
         if not match(info) and not accept(info,v) then
             if H.active(v) then b.cooldowns[info.name]=os.clock()+10; b.selected=nil; b.retryAt=os.clock()+0.5 end
             return
@@ -1525,6 +1533,58 @@ return function(H)
         table.sort(choices,function(x,y) return x.rank>y.rank end)
         return choices[1] and choices[1].button,choices[1] and choices[1].text
     end
+    -- Close only a recognized Gacha/NPC dialog; never hide arbitrary game UI.
+    local function closeCandidate(before)
+        local texts=hudText()
+        local roots={}
+        for o,t in pairs(texts) do
+            local lower=t:lower()
+            local path=o:GetFullName():lower()
+            local relevant=path:find("gacha",1,true) or path:find("zioles",1,true)
+                or lower:find("zioles",1,true) or lower:find("random fruit",1,true)
+                or lower:find("blox fruit gacha",1,true)
+            if relevant then
+                local p=o.Parent
+                while p and p~=H.pg do
+                    local name=p.Name:lower()
+                    if name:find("gacha",1,true) or name:find("zioles",1,true)
+                        or name:find("dialog",1,true) then roots[p]=true end
+                    if p:IsA("ScreenGui") then break end
+                    p=p.Parent
+                end
+            end
+        end
+        local best,rank
+        for root in pairs(roots) do
+            for _,o in ipairs(root:GetDescendants()) do
+                if o:IsA("GuiButton") and visible(o) and o.AbsoluteSize.X>0 and o.AbsoluteSize.Y>0 then
+                    local t=o:IsA("TextButton") and o.Text or ""
+                    local label=t:lower():gsub("<[^>]*>",""):gsub("^%s+",""):gsub("%s+$","")
+                    local n=H.norm(o.Name)
+                    local priority
+                    if label=="close" or label=="schließen" or label=="x" or label=="×" or n=="close" or n=="closebutton" then priority=3
+                    elseif label=="ok" or label=="okay" or label=="done" or label=="fertig" then priority=2
+                    elseif label=="cancel" or label=="never mind" or label=="no thanks" or label=="abbrechen" or label=="nein danke" then priority=1 end
+                    if priority and (not rank or priority>rank) then best=o; rank=priority end
+                end
+            end
+        end
+        return best,next(roots)~=nil
+    end
+    local function closeGacha(v,before)
+        for _=1,12 do
+            if not H.active(v) or s.priority~="Gacha" then return false end
+            local btn,open=closeCandidate(before)
+            if not open then return true end
+            if btn then
+                H.status("gacha","Closing Gacha dialog")
+                if pressButton(btn) then task.wait(0.4) else break end
+            else task.wait(0.25) end
+        end
+        local _,open=closeCandidate(before)
+        if open then H.log("Gacha close unconfirmed; returning to selected farm mode") end
+        return not open
+    end
     local function syncCooldown(n,source)
         g.nextAttempt=os.clock()+n+2
         g.cooldownSource=source
@@ -1544,6 +1604,7 @@ return function(H)
         if not money or not price or money<price+c.reserve then return end
         local before=H.inventory()
         local beforeHUD=hudText()
+        g.dialogBefore=beforeHUD
         g.cooldownSource=nil
         g.nextAttempt=os.clock()+600
         H.status("gacha","Requesting purchase")
@@ -1610,6 +1671,11 @@ return function(H)
             local npc=travel(v)
             if npc then buy(v,npc) elseif H.active(v) then g.nextAttempt=os.clock()+600; g.cooldownSource=nil end
         end)
+        if H.active(v) and g.dialogBefore then
+            local closed,closeErr=pcall(closeGacha,v,g.dialogBefore)
+            if not closed then warn("[Gacha close]",closeErr) end
+        end
+        g.dialogBefore=nil
         g.busy=false
         if not ok then g.nextAttempt=os.clock()+600; g.cooldownSource=nil; H.status("gacha","Error: "..tostring(err)); warn("[Gacha]",err) end
     end
@@ -1625,6 +1691,7 @@ return function(H)
         if H.bossSafetyNeeded() then wanted="BossSafety"
         elseif H.factorySafetyNeeded() then wanted="FactorySafety"
         elseif c.factory and s.factory.active then wanted="Factory"
+        elseif s.gacha.busy and c.gacha then wanted="Gacha"
         elseif H.storeReady() then wanted="Store"
         elseif c.collect and H.nearestFruit() then wanted="Fruit"
         elseif H.gachaReady() then wanted="Gacha" end
@@ -1709,7 +1776,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.17",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.18",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1843,6 +1910,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.17","Auto Store / confirmed full-storage drop")
+    H.notify("Second Sea Hub V2.8.18","Gacha dialog cleanup and farm return")
 end
 end)()(H)
