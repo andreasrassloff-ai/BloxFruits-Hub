@@ -66,3 +66,6 @@
 
 ### 2.8.18
 - Attempt to close recognized Gacha dialog after purchase/cooldown, before releasing Gacha job priority to auto storage or farming. Ignore Gacha UI in quest detection. Explicit Forgotten Island return for fallback quest from distant areas. Synchronize prior store busy guard into bundle. Second Sea only; actual UI and travel untested.
+
+### 2.8.19
+- Replace Auto Boss Quest with Auto Level / Quest Farm. Cover 22 regular Second Sea quests and six configured boss quests; choose highest eligible level, considering bosses only when alive. Re-evaluate as player level increases. Add Cursed Ship region entrance handling. Quest coordinates and entrance calls from community references; live behavior untested.
