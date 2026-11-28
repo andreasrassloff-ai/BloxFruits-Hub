@@ -169,7 +169,7 @@ return function(H)
     end
     local function holdBossPose()
         local pose=s.boss.pose
-        if not pose or not s.running or s.priority~="Boss" or pose.epoch~=s.epoch or not pose.r.Parent or not pose.h.Parent or pose.h.Health<=0 then return end
+        if not pose or not s.running or s.priority~=pose.mode or pose.epoch~=s.epoch or not pose.r.Parent or not pose.h.Parent or pose.h.Health<=0 then return end
         if not pose.target or not pose.target.Parent then return end
         if pose.h.MaxHealth<=0 or pose.h.Health/pose.h.MaxHealth<c.bossRetreatHP then return end
         local p=pose.r.Position
@@ -263,24 +263,28 @@ return function(H)
         end
     end
     local function bossAttack(obj,root,v)
+        local mode=s.priority
+        local state=mode=="Factory" and s.factory or s.boss
+        local statusKey=mode=="Factory" and "factoryAttack" or "attackMode"
+        local hoverKey=mode=="Factory" and "factoryHover" or "hover"
         local _,r,h=H.char()
         local enemyHum=obj:FindFirstChildOfClass("Humanoid")
         if not r or not h or not enemyHum then return false end
-        local a=s.boss.attackState
+        local a=state.attackState
         if not a or a.obj~=obj then
             a={obj=obj,method=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0,nextDiagnostic=0,clicks=0}
-            s.boss.attackState=a
-            H.log("Boss hover engaged: "..obj.Name)
+            state.attackState=a
+            H.log(mode.." hover engaged: "..obj.Name)
         end
         local function safe()
-            if not H.active(v) or s.priority~="Boss" or not r.Parent or not root.Parent
+            if not H.active(v) or s.priority~=mode or not r.Parent or not root.Parent
                 or not obj:IsDescendantOf(H.world) or h.Health<=0 or enemyHum.Health<=0 then return false end
-            if H.bossSafetyNeeded() then H.updatePriority(); return false end
+            if (mode=="Boss" and H.bossSafetyNeeded()) or (mode=="Factory" and H.factorySafetyNeeded()) then H.updatePriority(); return false end
             return true
         end
-        if not s.boss.pose or s.boss.pose.h~=h then
+        if not s.boss.pose or s.boss.pose.h~=h or s.boss.pose.epoch~=v or s.boss.pose.target~=root then
             H.releaseBossPose()
-            s.boss.pose={h=h,r=r,autoRotate=h.AutoRotate,epoch=v,target=root}
+            s.boss.pose={h=h,r=r,autoRotate=h.AutoRotate,epoch=v,target=root,mode=mode}
         end
         h.AutoRotate=false
         local stopAt=os.clock()+1.5
@@ -313,8 +317,8 @@ return function(H)
             r.CFrame=CFrame.lookAt(nextPos,nextPos-Vector3.new(0,1,0),heading)
             if now>=a.nextDiagnostic then
                 a.nextDiagnostic=now+2
-                H.status("hover",string.format("Height %.1f / %d | Pitch %.0f / 90",observedHeight,c.bossHoverHeight,observedPitch))
-                print("[Boss hover]",obj.Name,"target",c.bossHoverHeight,"actual",observedHeight,"horizontal",observedHorizontal,"pitch",observedPitch,"clicks",a.clicks)
+                H.status(hoverKey,string.format("Height %.1f / %d | Pitch %.0f / 90",observedHeight,c.bossHoverHeight,observedPitch))
+                print("[Combat hover]",mode,obj.Name,"target",c.bossHoverHeight,"actual",observedHeight,"horizontal",observedHorizontal,"pitch",observedPitch,"clicks",a.clicks)
             end
             if enemyHum.Health<a.lastHP then a.lastDamage=now end
             a.lastHP=enemyHum.Health
@@ -322,7 +326,7 @@ return function(H)
                 a.nextClick=now+c.bossM1Interval
                 local tool=equippedWeapon()
                 if not tool then
-                    H.status("attackMode","Hover active | Weapon missing: "..c.weapon)
+                    H.status(statusKey,"Hover active | Weapon missing: "..c.weapon)
                 else
                     if now-a.lastDamage>3 and now-a.lastSwitch>3 then
                         a.method=a.method%#methods+1
@@ -331,9 +335,9 @@ return function(H)
                     local method=methods[a.method]
                     local ok,err=clickM1(tool,root,method)
                     if ok then a.clicks+=1 end
-                    H.status("attackMode","M1: "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
+                    H.status(statusKey,"M1: "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
                     if not ok then
-                        warn("[Boss M1]",method,err)
+                        warn("[Combat M1]",mode,method,err)
                         a.method=a.method%#methods+1
                         a.lastSwitch=now
                     end
@@ -346,7 +350,7 @@ return function(H)
     end
     function H.attack(obj,root,v)
         if not H.active(v) then return false end
-        if s.priority=="Boss" then return bossAttack(obj,root,v) end
+        if s.priority=="Boss" or s.priority=="Factory" then return bossAttack(obj,root,v) end
         local ch,r,h=H.char()
         if not r or not h or h.Health<=0 then return false end
         local tool=ch:FindFirstChild(c.weapon)
@@ -594,14 +598,14 @@ return function(H)
         local now=os.clock()
         if not c.factory or f.active or now-f.lastTrigger<360 then return end
         f.active=true; f.lastTrigger=now; f.opens=now+(open and 0 or 30); f.deadline=f.opens+300
-        f.seen=false; f.missing=nil; f.lastHum=nil
+        f.seen=false; f.missing=nil; f.lastHum=nil; f.attackState=nil; f.retreating=false; f.engaged=false; f.corePos=nil
         H.notify("Factory raid",source)
         H.updatePriority()
     end
     function H.endFactory(reason,confirmed)
         if confirmed then f.lastEnd=os.clock() end
         if not f.active then return end
-        f.active=false; f.lastHum=nil; f.seen=false; f.missing=nil
+        f.active=false; f.lastHum=nil; f.seen=false; f.missing=nil; f.engaged=false; f.retreating=false; f.attackState=nil; H.releaseBossPose()
         H.status("factory",reason); H.status("coreHP","Core HP: --")
         H.log("Factory: "..reason)
         H.updatePriority()
@@ -627,19 +631,49 @@ return function(H)
         end)
     end
     function H.factoryWatch()
-        if c.factory and not f.active and H.enemy("Core") then H.startFactory("Core detected",true) end
+        if c.factory and not f.active and H.enemy("Core","Factory Core") then H.startFactory("Core detected",true) end
         if f.active and os.clock()>=f.deadline then H.endFactory("Raid timeout",false) end
+    end
+    function H.factorySafetyNeeded()
+        if not f.active or not f.engaged then return false end
+        local _,_,h=H.char()
+        if not h or h.Health<=0 or h.MaxHealth<=0 then return false end
+        if h.Health/h.MaxHealth<c.bossRetreatHP then f.retreating=true end
+        return f.retreating==true
+    end
+    function H.factorySafetyStep(v)
+        local _,r,h=H.char()
+        if not f.active or not r or not h or h.Health<=0 or h.MaxHealth<=0 then
+            f.engaged=false; f.retreating=false; return
+        end
+        H.releaseBossPose()
+        local _,_,root=H.enemy("Core","Factory Core")
+        local origin=root and root.Position or f.corePos or c.factoryPos
+        local d=r.Position-origin
+        local flat=Vector3.new(d.X,0,d.Z)
+        local hp=h.Health/h.MaxHealth
+        H.status("factory","HP recovery: "..math.floor(hp*100).."%")
+        if flat.Magnitude<c.bossRetreatDistance-15 then
+            if flat.Magnitude<1 then flat=Vector3.new(0,0,1) end
+            local p=origin+flat.Unit*(c.bossRetreatDistance+25)
+            H.fly(Vector3.new(p.X,r.Position.Y,p.Z),v)
+        elseif hp>=c.bossResumeHP then
+            f.retreating=false; f.engaged=false; f.attackState=nil
+            H.status("factory","HP recovered; resuming")
+        else task.wait(0.25) end
     end
     function H.factoryStep(v)
         if not f.active then return end
         if f.lastHum and f.lastHum.Health<=0 then s.counts.cores+=1; H.endFactory("Core destroyed",true); return end
-        local o,h,r=H.enemy("Core")
+        local o,h,r=H.enemy("Core","Factory Core")
         if o then
-            f.seen=true; f.missing=nil; f.lastHum=h
+            f.seen=true; f.missing=nil; f.lastHum=h; f.engaged=true; f.corePos=r.Position
+            if H.factorySafetyNeeded() then H.updatePriority(); return end
             H.status("factory","Attacking core"); H.status("coreHP",string.format("Core HP: %.0f / %.0f",h.Health,h.MaxHealth))
             H.attack(o,r,v); return
         end
         if f.seen then
+            H.releaseBossPose()
             f.missing=f.missing or os.clock()
             if os.clock()-f.missing>8 then H.endFactory("Core no longer detected",false) end
             return
@@ -1112,6 +1146,7 @@ return function(H)
     function H.updatePriority()
         local wanted=s.mode
         if H.bossSafetyNeeded() then wanted="BossSafety"
+        elseif H.factorySafetyNeeded() then wanted="FactorySafety"
         elseif c.factory and s.factory.active then wanted="Factory"
         elseif c.collect and H.nearestFruit() then wanted="Fruit"
         elseif H.gachaReady() then wanted="Gacha" end
@@ -1152,7 +1187,7 @@ return function(H)
                 task.wait(1)
             end
         end)
-        local jobs={BossSafety=H.bossSafetyStep,Factory=H.factoryStep,Fruit=H.collectStep,Gacha=H.gachaStep,Boss=H.bossStep,Chest=H.chestStep,Explore=H.exploreStep}
+        local jobs={BossSafety=H.bossSafetyStep,FactorySafety=H.factorySafetyStep,Factory=H.factoryStep,Fruit=H.collectStep,Gacha=H.gachaStep,Boss=H.bossStep,Chest=H.chestStep,Explore=H.exploreStep}
         task.spawn(function()
             while s.running do
                 local ok,e=pcall(function()
@@ -1196,7 +1231,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.8",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.9",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1226,6 +1261,7 @@ return function(H)
         line("session","Connected: --"); line("server","Server age: unknown"); line("priority","Priority: None",green)
         heading("FACTORY",red); setting("factory","Auto Factory",function() if not c.factory then H.endFactory("Disabled",false) end end)
         line("factoryTimer","Next Factory: Unknown",gold); line("factory","Waiting for announcement"); line("coreHP","Core HP: --")
+        line("factoryAttack","Core M1: idle",nil,35); line("factoryHover","Core hover: idle",nil,35)
         wide("Confirm Factory End",function() s.factory.lastEnd=os.clock() end)
         heading("FRUITS",green); setting("collect","Auto Collect Fruit"); line("collect","Waiting for fruit"); line("fruitCount","Detected: 0"); line("fruitTimer","Next Fruit: Unknown",gold)
         setting("alerts","Alerts"); setting("esp","Fruit ESP",function() for o in pairs(s.fruits) do if c.esp then H.marker(o) else H.removeMarker(o) end end end)
@@ -1328,6 +1364,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.8","Persistent face-down hover / M1 diagnostics")
+    H.notify("Second Sea Hub V2.8.9","Shared Factory and boss combat")
 end
 end)()(H)
