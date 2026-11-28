@@ -19,7 +19,7 @@ return function(H)
     end
     function H.shutdown()
         if not s.running then return end
-        s.running=false; s.epoch+=1; H.stop(); H.restoreClip()
+        s.running=false; s.epoch+=1; H.stop(); H.restoreClip(); H.restoreSeat()
         for _,conn in ipairs(s.connections) do conn:Disconnect() end
     end
     function H.startLoops()
