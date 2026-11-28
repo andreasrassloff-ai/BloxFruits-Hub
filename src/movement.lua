@@ -29,6 +29,7 @@ return function(H)
         local started,progress,best=os.clock(),os.clock(),math.huge
         local _,initial=H.char()
         while H.active(v) do
+            if s.priority=="Boss" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
             local _,r,h=H.char()
             if not r or r~=initial or not h or h.Health<=0 then return false end
             if obj and not obj:IsDescendantOf(H.world) then return false end
@@ -64,6 +65,7 @@ return function(H)
         if (r.Position-p).Magnitude>7 then return H.fly(p+Vector3.new(0,0,4),v,obj) end
         local look=Vector3.new(p.X,r.Position.Y,p.Z)
         if (look-r.Position).Magnitude>0.1 then r.CFrame=CFrame.lookAt(r.Position,look) end
+        if s.priority=="Boss" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
         if H.active(v) then tool:Activate() end
         return true
     end
