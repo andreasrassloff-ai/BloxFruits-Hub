@@ -82,7 +82,8 @@ return function(H)
             local key=string.format("%d:%d:%d",math.floor(p.X/10),math.floor(p.Y/10),math.floor(p.Z/10))
             if not used[key] then used[key]=true; table.insert(s.route,p) end
         end
-        for _,b in ipairs(c.bosses) do
+        local areas=c.sea==3 and c.fallbackMobs or c.bosses
+        for _,b in ipairs(areas) do
             for _,p in ipairs({b.giver,b.spawn}) do
                 for x=-2,2 do for z=-2,2 do add(Vector3.new(p.X+x*650,math.max(150,p.Y+35),p.Z+z*650)) end end
             end
