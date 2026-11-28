@@ -172,17 +172,17 @@ return function(H)
             if info~=exclude and (b.cooldowns[info.name] or 0)<=os.clock() then return info end
         end
     end
-    local function fallback(current)
-        local level=H.data("Level") or 0
-        if current and current.mob and level>=current.level then return current end
-        local first
+    local function selectQuest(live)
+        local level=tonumber(H.data("Level")) or 0
+        local best
         for _,info in ipairs(c.fallbackMobs) do
-            if level>=info.level and (b.cooldowns[info.name] or 0)<=os.clock() then
-                first=first or info
-                if H.enemy(info.name,info.alias) then return info end
-            end
+            if level>=info.level and (not best or info.level>best.level) then best=info end
         end
-        return first
+        for _,info in ipairs(live) do
+            if level>=info.level and (b.cooldowns[info.name] or 0)<=os.clock()
+                and (not best or info.level>best.level) then best=info end
+        end
+        return best
     end
     local function accept(info,v)
         H.status("boss","Flying to quest giver: "..info.name)
@@ -191,7 +191,7 @@ return function(H)
         if not H.active(v) then return false end
         if questState()==true then return match(info) end
         if not info.mob and not H.enemy(info.name,info.alias) then return false end
-        if info.mob and choose(scanAlive()) then return false end
+        if selectQuest(scanAlive())~=info then return false end
         local remote=H.remote()
         if not remote then H.status("boss","Quest remote unavailable"); return false end
         H.status("boss","Accepting: "..info.name)
@@ -216,10 +216,10 @@ return function(H)
                 local offsets={Vector3.new(0,8,0),Vector3.new(60,8,0),Vector3.new(0,8,60),Vector3.new(-60,8,0),Vector3.new(0,8,-60)}
                 if b.patrolMob~=info.name then b.patrolMob=info.name; b.patrolIndex=1 end
                 local point=info.spawn+offsets[b.patrolIndex or 1]
-                H.status("boss","Fallback: searching "..info.name.." | point "..(b.patrolIndex or 1))
+                H.status("boss","Quest farm: searching "..info.name.." | point "..(b.patrolIndex or 1))
                 if H.active(v) then H.fly(point,v) end
                 for _=1,6 do
-                    if not H.active(v) or choose(scanAlive()) then return end
+                    if not H.active(v) or selectQuest(scanAlive())~=info then return end
                     o,h,r=H.enemy(info.name,info.alias)
                     if o then break end
                     task.wait(0.25)
@@ -231,17 +231,17 @@ return function(H)
                 end
             else return end
         end
-        if info.mob then H.log("Fallback target acquired: "..o.Name) end
+        if info.mob then H.log("Quest target acquired: "..o.Name) end
         b.engaged=info
         b.lastEnemyPos=r.Position
         b.wait=nil
         local start=os.clock()
         local nextScan=0
-        while H.active(v) and s.priority=="Boss" do
+        while H.active(v) and s.priority=="Level" do
             if h.Health<=0 then
                 if info.mob then
                     s.counts.mobs+=1
-                    H.status("fallback","Fallback kills: "..s.counts.mobs)
+                    H.status("fallback","Mob kills: "..s.counts.mobs)
                 else
                     s.counts.bosses+=1; H.notify("Boss defeated",info.name)
                     b.cooldowns[info.name]=os.clock()+3; b.selected=nil; b.owned=nil
@@ -249,18 +249,19 @@ return function(H)
                 b.engaged=nil
                 return
             end
-            if info.mob and os.clock()>=nextScan then
-                nextScan=os.clock()+1
-                if choose(scanAlive()) then H.status("boss","Boss available; switching"); return end
+            if os.clock()>=nextScan then
+                nextScan=os.clock()+2
+                local best=selectQuest(scanAlive())
+                if best and best~=info and best.level>info.level then H.status("boss","Higher quest unlocked: "..best.name); return end
             end
             b.lastEnemyPos=r.Position
             if H.bossSafetyNeeded() then H.updatePriority(); return end
             if not o:IsDescendantOf(H.world) or not match(info) or os.clock()-start>180 then return end
-            H.status("boss",(info.mob and "Fallback: " or "Attacking ")..info.name); H.status("bossHP",string.format("%s HP: %.0f / %.0f",info.mob and "Mob" or "Boss",h.Health,h.MaxHealth))
+            H.status("boss",(info.mob and "Farming: " or "Attacking ")..info.name); H.status("bossHP",string.format("%s HP: %.0f / %.0f",info.mob and "Mob" or "Boss",h.Health,h.MaxHealth))
             H.attack(o,r,v); task.wait(0.03)
         end
     end
-    function H.bossStep(v)
+    function H.levelStep(v)
         local risk=H.bossRisk()
         if risk then H.status("boss",risk.." | boss paused"); return end
         if os.clock()<b.retryAt then return end
@@ -268,15 +269,16 @@ return function(H)
         local current
         if questState()==true then
             for _,info in ipairs(targets) do if match(info) then current=info; break end end
-            if not current then H.status("boss","Different quest active; preserved"); b.retryAt=os.clock()+2; return end
+            if not current then H.status("boss","Unrecognized quest active; preserved"); b.retryAt=os.clock()+2; return end
         end
-        local info
-        if current and not current.mob and H.enemy(current.name,current.alias) then
-            info=current
-        else
-            info=choose(live,current) or fallback(current)
+        local info=selectQuest(live)
+        H.status("fallback",info and ("Quest: "..info.name.." | Lv. "..info.level) or "No eligible quest")
+        H.status("farmLevel","Your level: "..tostring(H.data("Level") or "Unknown"))
+        if info and (b.cooldowns[info.name] or 0)>os.clock() then
+            H.status("boss","Quest retry pending: "..info.name)
+            b.retryAt=os.clock()+1
+            return
         end
-        H.status("fallback",info and info.mob and ("Fallback: "..info.name.." | Kills: "..s.counts.mobs) or "Fallback: standby")
         if not info then
             b.selected=nil
             H.status("boss","No eligible live boss visible; rescanning")
@@ -308,7 +310,7 @@ return function(H)
         if info.mob then
             local _,root=H.char()
             if root and (root.Position-info.giver).Magnitude>1800 then
-                H.status("boss","Returning to Forgotten Island: "..info.name)
+                H.status("boss","Returning to quest island: "..info.name)
                 if not H.fly(info.giver+Vector3.new(0,3,0),v) then return end
             end
         end
