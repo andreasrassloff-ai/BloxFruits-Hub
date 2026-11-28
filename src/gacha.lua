@@ -13,7 +13,7 @@ return function(H)
     local function travel(v)
         local o,p=find()
         if not o then
-            H.status("gacha","Flying to cafe")
+            H.status("gacha",c.sea==3 and "Flying to Mansion" or "Flying to cafe")
             if not H.fly(c.cafePos,v) then return false end
             for _=1,20 do
                 if not H.active(v) then return false end
