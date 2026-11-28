@@ -6,3 +6,8 @@
 - Direct flight only; no obstacle detours.
 - Rebuild single-file distribution using tools/build.py.
 - Runtime behavior in Blox Fruits remains unverified.
+
+### 2.8 boss hotfix
+- Broader objective HUD matching and F9 diagnostics.
+- Conservative carried-fruit guard, HP retreat and recovery threshold.
+- Emergency retreat priority; HP and safety UI indicators.
