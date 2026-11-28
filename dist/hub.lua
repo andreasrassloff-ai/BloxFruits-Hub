@@ -8,7 +8,7 @@ return function(H)
         factory=true, collect=true, gacha=false, noClip=false, esp=true,
         alerts=true, highValue=true, fullMap=true, weapon="Electric Claw",
         bossRetreatHP=0.40, bossResumeHP=0.95, bossRetreatDistance=180,
-        bossHoverHeight=6, bossHoverHeights={4,6,10,14,18}, bossM1Interval=0.20,
+        bossHoverHeight=6, bossHoverHeights={4,6,8,14,18}, bossM1Interval=0.20,
         reserve=0, factoryInterval=5400, gachaInterval=7200,
         fruitInterval=(function() local d=os.date("!*t").wday return (d==1 or d==7) and 2700 or 3600 end)(),
         factoryPos=Vector3.new(448.47,199.36,-441.39),
@@ -1475,7 +1475,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.14",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.15",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1608,6 +1608,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.14","Forgotten Island mob spawn search")
+    H.notify("Second Sea Hub V2.8.15","Forgotten Island mob spawn search")
 end
 end)()(H)
