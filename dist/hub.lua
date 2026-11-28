@@ -955,7 +955,7 @@ return function(H)
         local look=Vector3.new(p.X,r.Position.Y,p.Z)
         if (look-r.Position).Magnitude>0.1 then r.CFrame=CFrame.lookAt(r.Position,look) end
         H.status("gacha","Arrived at Zioles")
-        return true
+        return o
     end
     local function request()
         local modules=H.rs:FindFirstChild("Modules")
@@ -1073,6 +1073,81 @@ return function(H)
         end
         return best,raw
     end
+    local function visible(o)
+        local p=o
+        while p and p~=H.pg do
+            if (p:IsA("GuiObject") and not p.Visible) or (p:IsA("ScreenGui") and not p.Enabled) then return false end
+            p=p.Parent
+        end
+        return o:IsDescendantOf(H.pg)
+    end
+    local function pressButton(o)
+        if not o or not visible(o) then return false end
+        local pos=o.AbsolutePosition+o.AbsoluteSize/2
+        local ok,err=pcall(function()
+            local vim=game:GetService("VirtualInputManager")
+            vim:SendMouseButtonEvent(math.floor(pos.X),math.floor(pos.Y),0,true,game,0)
+            task.wait(0.08)
+            vim:SendMouseButtonEvent(math.floor(pos.X),math.floor(pos.Y),0,false,game,0)
+        end)
+        if not ok then warn("[Gacha UI click]",err) end
+        return ok
+    end
+    local function openNpc(npc,v)
+        if not H.active(v) or not npc then return false end
+        local _,r=H.char()
+        local p=H.pos(npc)
+        if not r or not p or (r.Position-p).Magnitude>12 then return false end
+        for _,o in ipairs(npc:GetDescendants()) do
+            if not H.active(v) then return false end
+            if o:IsA("ProximityPrompt") and o.Enabled then
+                local ok=pcall(function()
+                    if type(fireproximityprompt)=="function" then fireproximityprompt(o)
+                    else o:InputHoldBegin(); task.wait(o.HoldDuration+0.1); o:InputHoldEnd() end
+                end)
+                if ok then H.log("Gacha NPC prompt activated"); return true end
+            elseif o:IsA("ClickDetector") and type(fireclickdetector)=="function" then
+                if pcall(fireclickdetector,o) then H.log("Gacha NPC click activated"); return true end
+            end
+        end
+        local camera=H.world.CurrentCamera
+        if camera then
+            local point,onScreen=camera:WorldToViewportPoint(p+Vector3.new(0,1,0))
+            if onScreen and point.Z>0 then
+                local ok=pcall(function()
+                    local vim=game:GetService("VirtualInputManager")
+                    vim:SendMouseButtonEvent(math.floor(point.X),math.floor(point.Y),0,true,game,0)
+                    task.wait(0.08)
+                    vim:SendMouseButtonEvent(math.floor(point.X),math.floor(point.Y),0,false,game,0)
+                end)
+                if ok then H.log("Gacha NPC screen click attempted"); return true end
+            end
+        end
+        H.log("No supported Gacha NPC interaction found")
+        return false
+    end
+    local function dialogButton()
+        local choices={}
+        local related=false
+        for o,t in pairs(hudText()) do
+            local low=t:lower()
+            local path=o:GetFullName():lower()
+            local dialog=path:find("dialog",1,true) or path:find("gacha",1,true) or path:find("zioles",1,true)
+            if dialog and (low:find("random fruit",1,true) or low:find("zioles",1,true) or low:find("blox fruit gacha",1,true) or path:find("gacha",1,true) or path:find("zioles",1,true)) then related=true end
+            local button=o:IsA("GuiButton") and o or o:FindFirstAncestorWhichIsA("GuiButton")
+            if dialog and button and visible(button) then
+                local clean=low:gsub("<[^>]*>",""):gsub("^%s+",""):gsub("%s+$","")
+                local rank
+                if clean=="buy" or clean=="purchase" or clean=="roll" or clean=="random fruit" or clean=="buy random fruit" or clean=="kaufen" then rank=3
+                elseif clean=="yes" or clean=="confirm" or clean=="ja" or clean=="bestätigen" then rank=2
+                elseif clean=="continue" or clean=="weiter" then rank=1 end
+                if rank then table.insert(choices,{button=button,rank=rank,text=clean}) end
+            end
+        end
+        if not related then return end
+        table.sort(choices,function(x,y) return x.rank>y.rank end)
+        return choices[1] and choices[1].button,choices[1] and choices[1].text
+    end
     local function syncCooldown(n,source)
         g.nextAttempt=os.clock()+n+2
         g.cooldownSource=source
@@ -1086,7 +1161,7 @@ return function(H)
         local money,price=H.data("Beli"),H.price()
         return money and price and money>=price+c.reserve or false
     end
-    local function buy(v)
+    local function buy(v,npc)
         if not H.active(v) or not c.gacha then return end
         local money,price=H.data("Beli"),H.price()
         if not money or not price or money<price+c.reserve then return end
@@ -1115,6 +1190,30 @@ return function(H)
         print("[Gacha parsed seconds] HUD:",hudRemaining,"Server:",serverRemaining,"Selected:",remaining)
         local after=H.data("Beli")
         local spent=after and after<money
+        -- If the remote neither bought a fruit nor returned a cooldown, try the actual NPC dialog.
+        if not item and not spent and not remaining and H.active(v) and c.gacha then
+            H.status("gacha","Opening Zioles dialog")
+            local opened=openNpc(npc,v)
+            local previousButton,previousText
+            if opened then
+                for _=1,24 do
+                    if not H.active(v) or not c.gacha then break end
+                    task.wait(0.5)
+                    item,name=H.newFruit(before)
+                    after=H.data("Beli")
+                    spent=after and after<money
+                    local n,raw=hudCooldown(beforeHUD)
+                    if n then remaining=n; source="Game HUD"; print("[Gacha raw HUD]",raw) end
+                    if item or spent or remaining then break end
+                    local button,buttonText=dialogButton()
+                    if button and (button~=previousButton or buttonText~=previousText) then
+                        H.status("gacha","Dialog: "..buttonText)
+                        if pressButton(button) then previousButton=button; previousText=buttonText end
+                    end
+                end
+            end
+            H.log("Gacha dialog result: "..(item and "fruit" or spent and "payment" or remaining and "cooldown" or "unconfirmed"))
+        end
         if item and spent then s.counts.gacha+=1; H.notify("Random fruit",name) end
         if item or spent then
             g.lastFruit=name or "Check inventory"; g.lastPurchase=os.clock(); g.nextAttempt=g.lastPurchase+c.gachaInterval
@@ -1131,7 +1230,8 @@ return function(H)
         if g.busy or not c.gacha or not H.active(v) then return end
         g.busy=true
         local ok,err=pcall(function()
-            if travel(v) then buy(v) elseif H.active(v) then g.nextAttempt=os.clock()+600; g.cooldownSource=nil end
+            local npc=travel(v)
+            if npc then buy(v,npc) elseif H.active(v) then g.nextAttempt=os.clock()+600; g.cooldownSource=nil end
         end)
         g.busy=false
         if not ok then g.nextAttempt=os.clock()+600; g.cooldownSource=nil; H.status("gacha","Error: "..tostring(err)); warn("[Gacha]",err) end
@@ -1231,7 +1331,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.9",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.10",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1364,6 +1464,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.9","Shared Factory and boss combat")
+    H.notify("Second Sea Hub V2.8.10","Automatic Gacha dialog fallback")
 end
 end)()(H)
