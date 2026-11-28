@@ -75,3 +75,6 @@
 
 ### 2.8.21
 - Read level independently of active farm job; support local player Data, attributes, named stat containers and unambiguous own HUD level. Show source and wait rather than guessing when unavailable. Live verification pending.
+
+### 2.8.22
+- Support Second and Third Sea with automatic place detection. Third Sea has 38 regular quest entries through Skull Slayer (2575); later Submerged Island quests and Third Sea quest bosses not yet implemented. Add announcement-driven Castle Raid with local enemy detection, shared HP protection, 75-minute estimate, and return to normal jobs. Third Sea Gacha fallback Mansion; Cursed Ship entrance logic only in Second Sea. Community coordinates, live verification pending.
