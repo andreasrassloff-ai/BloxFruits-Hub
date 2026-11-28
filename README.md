@@ -15,4 +15,8 @@ Priority: Factory > detected fruit > Gacha > selected Boss/Chest/Explore mode. N
 
 ### Boss safety hotfix
 
-Quest detection checks visible objective text across the HUD and prints candidate labels to F9 when verification fails. Boss combat pauses when a physical fruit is detected; at 70% HP it attempts a retreat to the quest giver, with a 95% HP start threshold. Emergency retreat supersedes normal priorities. Fruit classification and direct flight are not guaranteed; no invulnerability is provided.
+Quest detection checks visible objective text across the HUD and prints candidate labels to F9 when verification fails. No fruit inventory restriction. Below 40% HP, boss combat attempts to retreat from the boss and waits for 95% HP before resuming. Emergency retreat supersedes normal priorities. Direct flight is not guaranteed; no invulnerability is provided.
+
+### 2.8.2 Gacha cooldown
+
+Parses explicit cooldown fields or time text in purchase responses and newly displayed HUD messages. If no cooldown can be read, retries after 10 minutes; confirmed purchases use a two-hour estimate. UI indicates the source. Untested against the live game.
