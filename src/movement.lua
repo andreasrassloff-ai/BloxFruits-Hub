@@ -1,5 +1,38 @@
 return function(H)
     local s,c=H.state,H.config
+    -- Prevent accidental chair seating only while an automated job is active.
+    local seatedState=Enum.HumanoidStateType.Seated
+    function H.restoreSeat()
+        local saved=s.seatGuard
+        s.seatGuard=nil
+        if saved and saved.h.Parent then
+            pcall(function() saved.h:SetStateEnabled(seatedState,saved.enabled) end)
+        end
+    end
+    function H.ensureUnseated()
+        if not s.running or s.priority=="None" then
+            H.restoreSeat()
+            return
+        end
+        local _,r,h=H.char()
+        if not h or h.Health<=0 then H.restoreSeat(); return end
+        if not s.seatGuard or s.seatGuard.h~=h then
+            H.restoreSeat()
+            s.seatGuard={h=h,enabled=h:GetStateEnabled(seatedState)}
+        end
+        local wasSeated=h.Sit or h.SeatPart~=nil or h:GetState()==seatedState
+        if h:GetStateEnabled(seatedState) then h:SetStateEnabled(seatedState,false) end
+        if wasSeated then
+            h.Sit=false
+            h:ChangeState(Enum.HumanoidStateType.GettingUp)
+            if r then r.AssemblyLinearVelocity=Vector3.zero; r.AssemblyAngularVelocity=Vector3.zero end
+            local now=os.clock()
+            if not s.lastSeatNotice or now-s.lastSeatNotice>3 then
+                s.lastSeatNotice=now
+                H.log("Anti-Seat: released character from seat")
+            end
+        end
+    end
     function H.releaseBossPose()
         local pose=s.boss.pose
         if not pose then return end
@@ -35,6 +68,8 @@ return function(H)
         pose.r.CFrame=CFrame.lookAt(p,p-Vector3.new(0,1,0),pose.heading or Vector3.new(0,0,-1))
     end
     function H.startMovement()
+        H.connect(H.run.PreSimulation,H.ensureUnseated)
+        H.connect(H.player.CharacterRemoving,H.restoreSeat)
         H.connect(H.run.PreSimulation,holdBossPose)
         H.connect(H.run.RenderStepped,holdBossPose)
         H.connect(H.run.Stepped,function()
@@ -51,12 +86,14 @@ return function(H)
         H.connect(H.player.CharacterRemoving,H.restoreClip)
     end
     function H.fly(target,v,obj)
+        H.ensureUnseated()
         local started,progress,best=os.clock(),os.clock(),math.huge
         local _,initial=H.char()
         while H.active(v) do
             if s.priority=="Boss" and H.bossSafetyNeeded and H.bossSafetyNeeded() then H.updatePriority(); return false end
             local _,r,h=H.char()
             if not r or r~=initial or not h or h.Health<=0 then return false end
+            H.ensureUnseated()
             if obj and not obj:IsDescendantOf(H.world) then return false end
             local delta=target-r.Position
             local d=delta.Magnitude
@@ -207,6 +244,7 @@ return function(H)
     end
     function H.attack(obj,root,v)
         if not H.active(v) then return false end
+        H.ensureUnseated()
         if s.priority=="Boss" or s.priority=="Factory" then return bossAttack(obj,root,v) end
         local ch,r,h=H.char()
         if not r or not h or h.Health<=0 then return false end
