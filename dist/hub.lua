@@ -14,6 +14,10 @@ return function(H)
         factoryPos=Vector3.new(448.47,199.36,-441.39),
         cafePos=Vector3.new(-385.25,73.05,297.39),
         chestTypes={Diamond={rank=3,cd=720},Gold={rank=2,cd=360},Silver={rank=1,cd=180},Unknown={rank=0,cd=720}},
+        fallbackMobs={
+            {name="Water Fighter",level=1450,quest="ForgottenQuest",questIndex=2,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3056,240,-10145)},
+            {name="Sea Soldier",level=1425,quest="ForgottenQuest",questIndex=1,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3056,240,-10145)}
+        },
         bosses={
             {name="Tide Keeper",level=1475,quest="ForgottenQuest",giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3711,77,-11469)},
             {name="Awakened Ice Admiral",level=1400,quest="FrostQuest",giver=Vector3.new(5668,28,-6484),spawn=Vector3.new(6473,297,-6944)},
@@ -25,7 +29,7 @@ return function(H)
     }
     H.state={running=true,mode="None",priority="None",epoch=0,history={},connections={},
         fruits={},fruitRetries={},fruitSeen={},chests={},memory={},retries={},markers={},collisions={},
-        counts={fruits=0,collected=0,chests=0,bosses=0,cores=0,gacha=0},
+        counts={fruits=0,collected=0,chests=0,bosses=0,mobs=0,cores=0,gacha=0},
         factory={active=false,lastTrigger=-1000},
         gacha={nextAttempt=0,busy=false,lastFruit="None"},
         boss={retryAt=0,cooldowns={}},
@@ -690,6 +694,9 @@ end)()(H)
 return function(H)
     local s,c=H.state,H.config
     local b=s.boss
+    local targets={}
+    for _,info in ipairs(c.bosses) do table.insert(targets,info) end
+    for _,info in ipairs(c.fallbackMobs) do table.insert(targets,info) end
     local function visible(o)
         while o and o~=H.pg do
             if o:IsA("GuiObject") and not o.Visible then return false end
@@ -733,7 +740,7 @@ return function(H)
                     local named=tracked and (n:find("questtitle",1,true) or n:find("objective",1,true) or n=="title" or n=="description")
                     local namedBoss=false
                     if named then
-                        for _,info in ipairs(c.bosses) do
+                        for _,info in ipairs(targets) do
                             if t:find(info.name:lower(),1,true) or (info.alias and t:find(info.alias:lower(),1,true)) then namedBoss=true; break end
                         end
                     end
@@ -748,7 +755,7 @@ return function(H)
     end
     local function containsName(text,name)
         local escaped=clean(name):gsub("([^%w])","%%%1")
-        return text:find("%f[%w]"..escaped.."%f[%W]")~=nil
+        return text:find("%f[%w]"..escaped.."%f[%W]")~=nil or text:find("%f[%w]"..escaped.."s%f[%W]")~=nil
     end
     local function match(info)
         local on,t=questState()
@@ -761,7 +768,7 @@ return function(H)
                 and not o:IsDescendantOf(H.ui.gui) then
                 local t=clean(o.Text)
                 local relevant=t:find("defeat",1,true) or t:find("quest",1,true) or t:match("%d+%s*/%s*%d+")
-                for _,info in ipairs(c.bosses) do
+                for _,info in ipairs(targets) do
                     if containsName(t,info.name) or (info.alias and containsName(t,info.alias)) then relevant=true; break end
                 end
                 if relevant and n<15 then
@@ -798,7 +805,7 @@ return function(H)
             b.engaged=nil; b.retreating=false; b.retreatTarget=nil; return
         end
         local _,_,enemyRoot=H.enemy(info.name,info.alias)
-        local enemyPos=enemyRoot and enemyRoot.Position or info.spawn
+        local enemyPos=enemyRoot and enemyRoot.Position or b.lastEnemyPos or info.spawn
         local delta=r.Position-enemyPos
         local horizontal=Vector3.new(delta.X,0,delta.Z)
         local hp=h.Health/h.MaxHealth
@@ -857,17 +864,30 @@ return function(H)
             if info~=exclude and (b.cooldowns[info.name] or 0)<=os.clock() then return info end
         end
     end
+    local function fallback(current)
+        local level=H.data("Level") or 0
+        if current and current.mob and level>=current.level then return current end
+        local first
+        for _,info in ipairs(c.fallbackMobs) do
+            if level>=info.level and (b.cooldowns[info.name] or 0)<=os.clock() then
+                first=first or info
+                if H.enemy(info.name,info.alias) then return info end
+            end
+        end
+        return first
+    end
     local function accept(info,v)
         H.status("boss","Flying to quest giver: "..info.name)
         if not H.fly(info.giver+Vector3.new(0,2,0),v) then H.status("boss","Could not reach quest giver"); return false end
         task.wait(0.5)
         if not H.active(v) then return false end
         if questState()==true then return match(info) end
-        if not H.enemy(info.name,info.alias) then return false end
+        if not info.mob and not H.enemy(info.name,info.alias) then return false end
+        if info.mob and choose(scanAlive()) then return false end
         local remote=H.remote()
         if not remote then H.status("boss","Quest remote unavailable"); return false end
         H.status("boss","Accepting: "..info.name)
-        local ok,result=pcall(function() return remote:InvokeServer("StartQuest",info.quest,3) end)
+        local ok,result=pcall(function() return remote:InvokeServer("StartQuest",info.quest,info.questIndex or 3) end)
         print("[Quest response]",ok,result)
         if not ok then return false end
         for _=1,20 do
@@ -882,15 +902,40 @@ return function(H)
     local function fight(info,v)
         if not match(info) or H.bossRisk() then return end
         local o,h,r=H.enemy(info.name,info.alias)
-        if not o then return end
+        if not o then
+            if info.mob then
+                H.status("boss","Fallback: locating "..info.name)
+                local _,playerRoot=H.char()
+                if playerRoot and (playerRoot.Position-info.giver).Magnitude>80 then H.fly(info.giver+Vector3.new(0,3,0),v) end
+                b.retryAt=os.clock()+1
+            end
+            return
+        end
         b.engaged=info
+        b.lastEnemyPos=r.Position
         b.wait=nil
         local start=os.clock()
+        local nextScan=0
         while H.active(v) and s.priority=="Boss" do
-            if h.Health<=0 then s.counts.bosses+=1; H.notify("Boss defeated",info.name); b.cooldowns[info.name]=os.clock()+3; b.selected=nil; b.owned=nil; b.engaged=nil; return end
+            if h.Health<=0 then
+                if info.mob then
+                    s.counts.mobs+=1
+                    H.status("fallback","Fallback kills: "..s.counts.mobs)
+                else
+                    s.counts.bosses+=1; H.notify("Boss defeated",info.name)
+                    b.cooldowns[info.name]=os.clock()+3; b.selected=nil; b.owned=nil
+                end
+                b.engaged=nil
+                return
+            end
+            if info.mob and os.clock()>=nextScan then
+                nextScan=os.clock()+1
+                if choose(scanAlive()) then H.status("boss","Boss available; switching"); return end
+            end
+            b.lastEnemyPos=r.Position
             if H.bossSafetyNeeded() then H.updatePriority(); return end
             if not o:IsDescendantOf(H.world) or not match(info) or os.clock()-start>180 then return end
-            H.status("boss","Attacking "..info.name); H.status("bossHP",string.format("Boss HP: %.0f / %.0f",h.Health,h.MaxHealth))
+            H.status("boss",(info.mob and "Fallback: " or "Attacking ")..info.name); H.status("bossHP",string.format("%s HP: %.0f / %.0f",info.mob and "Mob" or "Boss",h.Health,h.MaxHealth))
             H.attack(o,r,v); task.wait(0.03)
         end
     end
@@ -901,15 +946,16 @@ return function(H)
         local live=scanAlive()
         local current
         if questState()==true then
-            for _,info in ipairs(c.bosses) do if match(info) then current=info; break end end
+            for _,info in ipairs(targets) do if match(info) then current=info; break end end
             if not current then H.status("boss","Different quest active; preserved"); b.retryAt=os.clock()+2; return end
         end
         local info
-        if current and H.enemy(current.name,current.alias) then
+        if current and not current.mob and H.enemy(current.name,current.alias) then
             info=current
         else
-            info=choose(live,current)
+            info=choose(live,current) or fallback(current)
         end
+        H.status("fallback",info and info.mob and ("Fallback: "..info.name.." | Kills: "..s.counts.mobs) or "Fallback: standby")
         if not info then
             b.selected=nil
             H.status("boss","No eligible live boss visible; rescanning")
@@ -918,7 +964,7 @@ return function(H)
             return
         end
         if current and current~=info then
-            -- Switch only a recognized boss quest, never an unrelated quest.
+            -- Switch only supported boss or fallback quests, never unrelated quests.
             if not H.active(v) then return end
             local remote=H.remote()
             if not remote then H.status("boss","Quest remote unavailable"); b.retryAt=os.clock()+2; return end
@@ -1364,7 +1410,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.11",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.12",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1426,7 +1472,7 @@ return function(H)
             c.bossHoverHeight=c.bossHoverHeights[i%#c.bossHoverHeights+1]
             U.hoverHeight.Text="Boss hover: "..c.bossHoverHeight.." studs"
         end)
-        line("boss","Boss inactive",nil,35); line("bossScan","Alive: scanning",nil,60); line("bossHP","Boss HP: --"); line("attackMode","M1: idle",nil,35); line("hover","Hover: idle",nil,35); line("playerHP","Player HP: --"); line("bossSafety","Boss safety: enabled",green,35)
+        line("boss","Boss inactive",nil,35); line("bossScan","Alive: scanning",nil,60); line("fallback","Fallback: standby",nil,35); line("bossHP","Boss HP: --"); line("attackMode","M1: idle",nil,35); line("hover","Hover: idle",nil,35); line("playerHP","Player HP: --"); line("bossSafety","Boss safety: enabled",green,35)
         heading("STATISTICS",purple); line("movement","Inactive"); line("stats",""); line("route",""); line("memory","")
     end
     local function listRow(text,i)
@@ -1497,6 +1543,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.11","Live boss selection / automatic quest switching")
+    H.notify("Second Sea Hub V2.8.12","Forgotten Island fallback quest farming")
 end
 end)()(H)
