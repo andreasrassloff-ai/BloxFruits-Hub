@@ -5,5 +5,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.14","Forgotten Island mob spawn search")
+    H.notify("Second Sea Hub V2.8.15","Forgotten Island mob spawn search")
 end
