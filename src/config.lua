@@ -10,6 +10,10 @@ return function(H)
         factoryPos=Vector3.new(448.47,199.36,-441.39),
         cafePos=Vector3.new(-385.25,73.05,297.39),
         chestTypes={Diamond={rank=3,cd=720},Gold={rank=2,cd=360},Silver={rank=1,cd=180},Unknown={rank=0,cd=720}},
+        fallbackMobs={
+            {name="Water Fighter",level=1450,quest="ForgottenQuest",questIndex=2,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3056,240,-10145)},
+            {name="Sea Soldier",level=1425,quest="ForgottenQuest",questIndex=1,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3056,240,-10145)}
+        },
         bosses={
             {name="Tide Keeper",level=1475,quest="ForgottenQuest",giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3711,77,-11469)},
             {name="Awakened Ice Admiral",level=1400,quest="FrostQuest",giver=Vector3.new(5668,28,-6484),spawn=Vector3.new(6473,297,-6944)},
@@ -21,7 +25,7 @@ return function(H)
     }
     H.state={running=true,mode="None",priority="None",epoch=0,history={},connections={},
         fruits={},fruitRetries={},fruitSeen={},chests={},memory={},retries={},markers={},collisions={},
-        counts={fruits=0,collected=0,chests=0,bosses=0,cores=0,gacha=0},
+        counts={fruits=0,collected=0,chests=0,bosses=0,mobs=0,cores=0,gacha=0},
         factory={active=false,lastTrigger=-1000},
         gacha={nextAttempt=0,busy=false,lastFruit="None"},
         boss={retryAt=0,cooldowns={}},
