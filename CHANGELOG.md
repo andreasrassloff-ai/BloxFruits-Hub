@@ -39,3 +39,6 @@
 
 ### 2.8.9
 - Factory Core now uses shared face-down hover and M1 combat, with separate attack state and diagnostics. Detect Core or Factory Core in Enemies. Factory-specific retreat below 40% HP and resume at 95%; safety overrides normal jobs. No live test or guaranteed raid reward.
+
+### 2.8.10
+- Attempt NPC prompt/click and recognized Gacha dialog buttons if the purchase request produces neither a fruit, payment nor readable cooldown. Preserve priority cancellation, cooldown parsing and purchase checks. Actual dialog layout and executor input support are unverified.
