@@ -117,10 +117,88 @@ return function(H)
         end
         return false
     end
+    local function numeric(value)
+        if type(value)=="string" then value=value:gsub(",",""):gsub("%s","") end
+        local n=tonumber(value)
+        if n and n==n and n<math.huge then return n end
+    end
+    local function readValue(o)
+        if not o then return end
+        if o:IsA("ValueBase") then return numeric(o.Value) end
+        return numeric(o:GetAttribute("Value"))
+    end
+    local function validLevel(n)
+        return n and n>=1 and n<=100000 and n%1==0 and n or nil
+    end
+    local function reportLevel(n,source)
+        if n and (s.levelSource~=source or s.lastReportedLevel~=n) then
+            s.levelSource=source
+            s.lastReportedLevel=n
+            H.log("Player level: "..n.." ["..source.."]")
+        end
+        return n
+    end
+    local hudAt=-math.huge
+    local hudLevel,hudSource
+    local function readLevelHUD()
+        if os.clock()-hudAt<1 then return hudLevel,hudSource end
+        hudAt=os.clock(); hudLevel=nil; hudSource=nil
+        local candidates={}
+        for _,o in ipairs(H.pg:GetDescendants()) do
+            if (o:IsA("TextLabel") or o:IsA("TextButton")) and (not H.ui or not H.ui.gui or not o:IsDescendantOf(H.ui.gui)) then
+                local p=o
+                local shown,allowed,main=true,true,false
+                while p and p~=H.pg do
+                    local name=H.norm(p.Name)
+                    if (p:IsA("GuiObject") and not p.Visible) or (p:IsA("ScreenGui") and not p.Enabled) then shown=false end
+                    if name:find("quest",1,true) or name:find("enemy",1,true) or name:find("boss",1,true)
+                        or name:find("dialog",1,true) or name:find("shop",1,true) or name:find("gacha",1,true)
+                        or name:find("notification",1,true) or name:find("playerlist",1,true) or name:find("leaderboard",1,true)
+                        or name:find("target",1,true) then allowed=false end
+                    if name=="main" or name=="hud" or name=="mainui" or name=="playerhud" or name=="playerstats" then main=true end
+                    p=p.Parent
+                end
+                if shown and allowed and main then
+                    local t=o.Text:lower():gsub("<[^>]*>",""):gsub(",","")
+                    local n=validLevel(numeric(t:match("^%s*lv%.?%s*[:%.]?%s*(%d+)%s*$") or t:match("^%s*level%s*[:%.]?%s*(%d+)%s*$") or t:match("^%s*stufe%s*[:%.]?%s*(%d+)%s*$")))
+                    if not n and (H.norm(o.Name)=="level" or H.norm(o.Name)=="playerlevel") then
+                        n=validLevel(numeric(t:match("^%s*(%d+)%s*$")))
+                    end
+                    if n then candidates[n]=o:GetFullName() end
+                end
+            end
+        end
+        local n,path=next(candidates)
+        if n and not next(candidates,n) then hudLevel=n; hudSource="HUD: "..path end
+        return hudLevel,hudSource
+    end
     function H.data(n)
-        local d=H.player:FindFirstChild("Data")
+        local player=H.player
+        local d=player:FindFirstChild("Data")
         local v=d and d:FindFirstChild(n)
-        return v and tonumber(v.Value)
+        local value=readValue(v)
+        if n~="Level" then return value end
+        if validLevel(value) then return reportLevel(value,"Data.Level") end
+        for _,root in ipairs({d or player,player}) do
+            local attribute=validLevel(numeric(root:GetAttribute("Level")))
+            if attribute then return reportLevel(attribute,root.Name.." attribute Level") end
+        end
+        for _,name in ipairs({"Data","leaderstats","Stats","PlayerData","Profile"}) do
+            local root=player:FindFirstChild(name)
+            if root then
+                local o=root:FindFirstChild("Level") or root:FindFirstChild("Level",true)
+                local lv=validLevel(readValue(o))
+                if lv then return reportLevel(lv,o:GetFullName()) end
+                lv=validLevel(numeric(root:GetAttribute("Level")))
+                if lv then return reportLevel(lv,name.." attribute Level") end
+            end
+        end
+        local direct=validLevel(readValue(player:FindFirstChild("Level")))
+        if direct then return reportLevel(direct,"Player.Level") end
+        local lv,source=readLevelHUD()
+        if lv then return reportLevel(lv,source) end
+        s.levelSource=nil
+        return nil
     end
     function H.price()
         local lv=H.data("Level")
@@ -1288,6 +1366,7 @@ return function(H)
         end
     end
     function H.levelStep(v)
+        if not H.data("Level") then H.status("boss","Waiting for player level; no quest guessed"); b.retryAt=os.clock()+1; return end
         local risk=H.bossRisk()
         if risk then H.status("boss",risk.." | boss paused"); return end
         if os.clock()<b.retryAt then return end
@@ -1893,7 +1972,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.20",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.21",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1943,7 +2022,7 @@ return function(H)
         end)
         wide("Clear Memory",function() s.memory={}; s.retries={} end)
         wide("Reset Route",function() H.generateRoute(); if s.priority=="Chest" or s.priority=="Explore" then s.epoch+=1; H.stop() end end)
-        heading("AUTO LEVEL / QUEST FARM",red); mode("Level","Auto Level / Quest Farm"); line("farmLevel","Your level: --")
+        heading("AUTO LEVEL / QUEST FARM",red); mode("Level","Auto Level / Quest Farm"); line("farmLevel","Your level: --"); line("levelSource","Source: --",nil,35)
         U.weapon=wide("Weapon: "..c.weapon,function()
             local seen,tools={},{}
             for o in pairs(H.inventory()) do if not H.fruitName(o) and not seen[o.Name] then seen[o.Name]=true; table.insert(tools,o.Name) end end
@@ -1974,6 +2053,9 @@ return function(H)
         local connected=H.world.DistributedGameTime
         U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
         U.priority.Text="Priority: "..s.priority
+        local level=H.data("Level")
+        U.farmLevel.Text="Your level: "..tostring(level or "Waiting for level")
+        U.levelSource.Text=level and ("Source: "..tostring(s.levelSource or "--")) or "Source: not detected"
         local _,_,hum=H.char()
         U.playerHP.Text=hum and string.format("Player HP: %.0f / %.0f",hum.Health,hum.MaxHealth) or "Player HP: --"
         U.bossSafety.Text=s.boss.retreating and "Emergency retreat / HP recovery" or ("Combat safety: "..math.floor(c.bossRetreatHP*100).."% retreat / "..math.floor(c.bossResumeHP*100).."% resume")
@@ -2027,6 +2109,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.20","Gacha result close before storage")
+    H.notify("Second Sea Hub V2.8.21","Independent player level detection")
 end
 end)()(H)
