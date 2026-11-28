@@ -1,7 +1,7 @@
 return function(H)
     H.config = {
         placeId=4442272183, speed=120, speeds={60,80,120,180,240,320},
-        factory=true, collect=true, gacha=false, noClip=false, esp=true,
+        factory=true, collect=true, autoStore=true, dropFull=true, gacha=false, noClip=false, esp=true,
         alerts=true, highValue=true, fullMap=true, weapon="Electric Claw",
         bossRetreatHP=0.40, bossResumeHP=0.95, bossRetreatDistance=180,
         bossHoverHeight=6, bossHoverHeights={4,6,8,14,18}, bossM1Interval=0.20,
@@ -25,7 +25,7 @@ return function(H)
     }
     H.state={running=true,mode="None",priority="None",epoch=0,history={},connections={},
         fruits={},fruitRetries={},fruitSeen={},chests={},memory={},retries={},markers={},collisions={},
-        counts={fruits=0,collected=0,chests=0,bosses=0,mobs=0,cores=0,gacha=0},
+        counts={fruits=0,collected=0,stored=0,dropped=0,chests=0,bosses=0,mobs=0,cores=0,gacha=0},
         factory={active=false,lastTrigger=-1000},
         gacha={nextAttempt=0,busy=false,lastFruit="None"},
         boss={retryAt=0,cooldowns={}},
