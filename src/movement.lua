@@ -87,7 +87,7 @@ return function(H)
     function H.fly(target,v,obj)
         -- Cursed Ship is a separate streamed area. Use its regular entrance when crossing regions.
         local _,currentRoot=H.char()
-        if currentRoot and H.active(v) then
+        if c.sea==2 and currentRoot and H.active(v) then
             local inside=currentRoot.Position.Z>25000
             local goingInside=target.Z>25000
             if inside~=goingInside then
