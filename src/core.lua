@@ -87,14 +87,28 @@ return function(H)
     function H.enemy(name,alias)
         local f=H.world:FindFirstChild("Enemies")
         if not f then return end
-        for _,o in ipairs(f:GetChildren()) do
-            local n=o.Name:gsub("%s*%[.*",""):gsub("%s+$",""):lower()
-            if o:IsA("Model") and (n==name:lower() or (alias and n==alias:lower())) then
-                local h=o:FindFirstChildOfClass("Humanoid")
-                local r=H.part(o)
-                if h and r and h.Health>0 then return o,h,r end
+        local _,playerRoot=H.char()
+        local best,bestHum,bestRoot,bestDistance
+        local function normalized(n)
+            return tostring(n):lower():gsub("%b[]",""):gsub("%b()",""):gsub("%s+lv%.?%s*%d+.*$",""):gsub("%s+"," "):gsub("^%s+",""):gsub("%s+$","")
+        end
+        local wanted,alternate=normalized(name),alias and normalized(alias)
+        for _,o in ipairs(f:GetDescendants()) do
+            if o:IsA("Model") then
+                local n=normalized(o.Name)
+                if n==wanted or n==wanted.."s" or (alternate and (n==alternate or n==alternate.."s")) then
+                    local h=o:FindFirstChildOfClass("Humanoid")
+                    local r=H.part(o)
+                    if h and r and h.Health>0 then
+                        local d=playerRoot and (playerRoot.Position-r.Position).Magnitude or 0
+                        if not bestDistance or d<bestDistance then
+                            best,bestHum,bestRoot,bestDistance=o,h,r,d
+                        end
+                    end
+                end
             end
         end
+        return best,bestHum,bestRoot
     end
     function H.status(key,msg)
         if H.ui and H.ui[key] then H.ui[key].Text=msg end
