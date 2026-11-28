@@ -65,8 +65,8 @@ return function(H)
             if x then
                 x,y=tonumber(x),tonumber(y)
                 if y<60 then
-                    if t:find("hour",1,true) or t:find("stunde",1,true) then n=x*3600+y*60
-                    else n=x*60+y end
+                    -- Zioles displays two-component cooldowns as hours:minutes.
+                    n=x*3600+y*60
                 end
             end
         end
