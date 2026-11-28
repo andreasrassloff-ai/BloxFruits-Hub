@@ -26,6 +26,181 @@ return function(H)
     function H.newFruit(before)
         for o in pairs(H.inventory()) do if not before[o] and H.fruitName(o) then return o,H.fruitDisplay(o) end end
     end
+    local storeRetry=setmetatable({},{__mode="k"})
+    local dropped=setmetatable({},{__mode="k"})
+    local dropSpots={}
+    local function physical(o)
+        if not o:IsA("Tool") or not H.owned(o) or not H.fruitName(o) then return false end
+        -- Physical fruits have a fruit item name and a server storage identifier.
+        -- Never treat an equipped ability such as Control-Control as an item.
+        local orig=o:GetAttribute("OriginalName")
+        local name=o.Name:lower()
+        return type(orig)=="string" and orig~="" and name:match("fruit%s*$")~=nil
+            and o:FindFirstChild("Handle")~=nil
+    end
+    function H.storeReady()
+        if not c.autoStore then return false end
+        for o in pairs(H.inventory()) do
+            if physical(o) and (storeRetry[o] or 0)<=os.clock() then return true end
+        end
+        return false
+    end
+    local function visible(o)
+        local p=o
+        while p and p~=H.pg do
+            if (p:IsA("GuiObject") and not p.Visible) or (p:IsA("ScreenGui") and not p.Enabled) then return false end
+            p=p.Parent
+        end
+        return p==H.pg
+    end
+    local function hud()
+        local out={}
+        for _,o in ipairs(H.pg:GetDescendants()) do
+            if (o:IsA("TextLabel") or o:IsA("TextButton")) and not o:IsDescendantOf(H.ui.gui) and visible(o) then
+                out[o]=o.Text
+            end
+        end
+        return out
+    end
+    local function capacity(t)
+        if type(t)~="string" then return false end
+        t=t:lower():gsub("<[^>]*>"," "):gsub("’","'")
+        local fruit=t:find("fruit",1,true) or t:find("frucht",1,true)
+        local storage=t:find("stor",1,true) or t:find("lager",1,true)
+        local limit=t:find("maximum",1,true) or t:find("capacity",1,true) or t:find("limit",1,true)
+            or t:find("full",1,true) or t:find("already",1,true) or t:find("any more",1,true)
+            or t:find("anymore",1,true) or t:find("no more",1,true) or t:find("another",1,true)
+            or t:find("only store",1,true) or t:find("mehr",1,true) or t:find("bereits",1,true) or t:find("voll",1,true)
+        return fruit~=nil and storage~=nil and limit~=nil
+    end
+    local function capacityResponse(value,depth,seen)
+        if type(value)=="string" then return capacity(value) and value or nil end
+        if type(value)~="table" or depth>4 or seen[value] then return end
+        seen[value]=true
+        for _,v in pairs(value) do
+            local text=capacityResponse(v,depth+1,seen)
+            if text then return text end
+        end
+    end
+    local function capacityHUD(before)
+        for o,t in pairs(hud()) do
+            if before[o]~=t and capacity(t) then return t end
+        end
+    end
+    local function exactDropButton()
+        -- Require the actual fruit action menu: Drop, Eat and Store in the same GUI subtree.
+        for o,t in pairs(hud()) do
+            local clean=t:lower():gsub("<[^>]*>",""):gsub("^%s+",""):gsub("%s+$","")
+            if clean=="drop" or clean=="fallen lassen" then
+                local btn=o:IsA("GuiButton") and o or o:FindFirstAncestorWhichIsA("GuiButton")
+                if btn and visible(btn) then
+                    local parent=btn.Parent
+                    for _=1,3 do
+                        if not parent or parent:IsA("ScreenGui") then break end
+                        local eat,store=false,false
+                        for _,x in ipairs(parent:GetDescendants()) do
+                            if (x:IsA("TextLabel") or x:IsA("TextButton")) and visible(x) then
+                                local label=x.Text:lower():gsub("<[^>]*>",""):gsub("^%s+",""):gsub("%s+$","")
+                                eat=eat or label=="eat" or label=="essen"
+                                store=store or label=="store" or label=="lagern" or label=="einlagern"
+                            end
+                        end
+                        if eat and store then return btn end
+                        parent=parent.Parent
+                    end
+                end
+            end
+        end
+    end
+    local function dropFruit(o,v)
+        if not H.active(v) or not c.dropFull or not physical(o) then return false end
+        local ch,r,h=H.char()
+        if not ch or not r or not h or h.Health<=0 then return false end
+        local oldTool=ch:FindFirstChildOfClass("Tool")
+        local original=o:GetAttribute("OriginalName")
+        local position=r.Position
+        if o.Parent~=ch then h:EquipTool(o); task.wait(0.25) end
+        if o.Parent~=ch or not H.active(v) then return false end
+        -- Opening a physical fruit's action menu does not select Eat.
+        o:Activate()
+        local button
+        for _=1,12 do
+            if not H.active(v) or not physical(o) or o.Parent~=ch then break end
+            button=exactDropButton()
+            if button then break end
+            task.wait(0.2)
+        end
+        local clicked=false
+        if button and H.active(v) and o.Parent==ch and visible(button) then
+            dropped[o]=true
+            table.insert(dropSpots,{name=H.norm(original),pos=position,expires=os.clock()+180})
+            local p=button.AbsolutePosition+button.AbsoluteSize/2
+            clicked=pcall(function()
+                local input=game:GetService("VirtualInputManager")
+                input:SendMouseButtonEvent(math.floor(p.X),math.floor(p.Y),0,true,game,0)
+                task.wait(0.08)
+                input:SendMouseButtonEvent(math.floor(p.X),math.floor(p.Y),0,false,game,0)
+            end)
+            for _=1,10 do
+                if not H.owned(o) then break end
+                task.wait(0.2)
+            end
+        end
+        if oldTool and oldTool~=o and H.owned(oldTool) and h.Parent then
+            pcall(function() h:EquipTool(oldTool) end)
+        elseif H.owned(o) and h.Parent then pcall(function() h:UnequipTools() end) end
+        return clicked and not H.owned(o)
+    end
+    function H.storeStep(v)
+        if not H.active(v) or not c.autoStore then return end
+        local o
+        for candidate in pairs(H.inventory()) do
+            if physical(candidate) and (storeRetry[candidate] or 0)<=os.clock() then o=candidate; break end
+        end
+        if not o then return end
+        storeRetry[o]=os.clock()+60
+        local remote=H.remote()
+        if not remote then H.status("store","Store remote unavailable"); return end
+        local before=hud()
+        local name=H.fruitDisplay(o)
+        H.status("store","Storing: "..name)
+        local reply=table.pack(pcall(function() return remote:InvokeServer("StoreFruit",o:GetAttribute("OriginalName"),o) end))
+        local full=reply[1] and capacityResponse(reply,0,{}) or nil
+        print("[Fruit store response]",table.unpack(reply,1,reply.n))
+        for _=1,12 do
+            if not H.active(v) then return end
+            if not H.owned(o) then break end
+            full=full or capacityHUD(before)
+            if full then break end
+            task.wait(0.25)
+        end
+        if not H.owned(o) then
+            if reply[1] then
+                s.counts.stored+=1; H.status("store","Store completed: "..name); H.log("Fruit left hands after store: "..name)
+            end
+            return
+        end
+        if full then
+            H.log("Storage limit: "..full)
+            if c.dropFull and H.active(v) then
+                H.status("store","Storage full; dropping: "..name)
+                if dropFruit(o,v) then
+                    s.counts.dropped+=1; H.notify("Fruit dropped",name); H.status("store","Dropped: "..name)
+                else H.status("store","Drop unconfirmed; keeping fruit"); storeRetry[o]=os.clock()+120 end
+            else H.status("store","Storage full; keeping fruit") end
+        else H.status("store","Store unconfirmed; keeping fruit"); warn("[Fruit store] No explicit storage-limit message") end
+    end
+    local function ignoreDropped(o)
+        if dropped[o] then return true end
+        local p=H.pos(o)
+        local n=H.norm(H.fruitDisplay(o))
+        for i=#dropSpots,1,-1 do
+            local x=dropSpots[i]
+            if x.expires<=os.clock() then table.remove(dropSpots,i)
+            elseif p and n==x.name and (p-x.pos).Magnitude<=25 then return true end
+        end
+        return false
+    end
     function H.removeMarker(o)
         if s.markers[o] then s.markers[o]:Destroy(); s.markers[o]=nil end
     end
@@ -40,7 +215,7 @@ return function(H)
         g.Parent=H.ui.gui; s.markers[o]=g
     end
     function H.registerFruit(o)
-        if not s.running or not H.isFruit(o) or s.fruits[o] then return end
+        if not s.running or not H.isFruit(o) or s.fruits[o] or ignoreDropped(o) then return end
         local p=H.pos(o)
         if not p then return end
         local now,n=os.clock(),H.fruitDisplay(o)
@@ -89,7 +264,7 @@ return function(H)
         if not c.collect then return end
         local best,d=nil,math.huge
         for o in pairs(s.fruits) do
-            if H.isFruit(o) and (s.fruitRetries[o] or 0)<=os.clock() then
+            if H.isFruit(o) and not ignoreDropped(o) and (s.fruitRetries[o] or 0)<=os.clock() then
                 local x=H.distance(o)
                 if x<d then best,d=o,x end
             end
