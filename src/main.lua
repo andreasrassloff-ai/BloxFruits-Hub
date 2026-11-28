@@ -5,5 +5,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.11","Live boss selection / automatic quest switching")
+    H.notify("Second Sea Hub V2.8.12","Forgotten Island fallback quest farming")
 end
