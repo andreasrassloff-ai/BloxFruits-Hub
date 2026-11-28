@@ -80,7 +80,7 @@ return function(H)
             table.sort(tools)
             if #tools>0 then local i=table.find(tools,c.weapon) or 0; c.weapon=tools[i%#tools+1] end
         end)
-        line("boss","Boss inactive",nil,35); line("bossHP","Boss HP: --")
+        line("boss","Boss inactive",nil,35); line("bossHP","Boss HP: --"); line("playerHP","Player HP: --"); line("bossSafety","Boss safety: enabled",green,35)
         heading("STATISTICS",purple); line("movement","Inactive"); line("stats",""); line("route",""); line("memory","")
     end
     local function listRow(text,i)
@@ -99,6 +99,10 @@ return function(H)
         local connected=H.world.DistributedGameTime
         U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
         U.priority.Text="Priority: "..s.priority
+        local _,_,hum=H.char()
+        U.playerHP.Text=hum and string.format("Player HP: %.0f / %.0f",hum.Health,hum.MaxHealth) or "Player HP: --"
+        local fruit=H.carriedFruit()
+        U.bossSafety.Text=fruit and "Boss blocked: carrying "..fruit or (s.boss.retreating and "Emergency retreat" or "Boss safety: 70% retreat / 95% resume")
         U.factoryTimer.Text=f.active and (now<f.opens and "Opens in: "..H.fmt(f.opens-now) or "Raid estimate: "..H.fmt(f.deadline-now)) or (f.lastEnd and "Next Factory ~ "..H.fmt(c.factoryInterval-(now-f.lastEnd)) or "Next Factory: Unknown")
         U.fruitTimer.Text=s.lastFruit and "Next Fruit ~ "..H.fmt(c.fruitInterval-(now-s.lastFruit)) or "Next Fruit: Unknown"
         if s.lastFruit and now-s.lastFruit>=c.fruitInterval and not s.fruitAlerted then s.fruitAlerted=true; H.notify("Fruit timer","Expected spawn window") end
