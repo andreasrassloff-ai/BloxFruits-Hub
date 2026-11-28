@@ -221,6 +221,10 @@ return function(H)
             if H.active(v) then b.retryAt=os.clock()+10 end
             return
         end
-        if H.active(v) then fight(info,v) end
+        if H.active(v) then
+            local ok,err=pcall(fight,info,v)
+            H.releaseBossPose()
+            if not ok then error(err) end
+        end
     end
 end
