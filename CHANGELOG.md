@@ -1,7 +1,8 @@
 # Changelog
 
 ## 2.8 — development
-- Separate state, UI, movement, timers and activity modules to avoid Luau's local register limit.
-- Preserve factory > fruit > gacha > selected farm priority.
+- Refactor state, UI, movement, timers and activities into separately scoped modules to avoid Luau's local register limit.
+- Preserve Factory > Fruit > Gacha > selected farm priority.
 - Direct flight only; no obstacle detours.
+- Rebuild single-file distribution using tools/build.py.
 - Runtime behavior in Blox Fruits remains unverified.

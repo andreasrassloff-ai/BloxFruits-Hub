@@ -1,0 +1,58 @@
+return function(H)
+    local s,c=H.state,H.config
+    function H.updatePriority()
+        local wanted=s.mode
+        if c.factory and s.factory.active then wanted="Factory"
+        elseif c.collect and H.nearestFruit() then wanted="Fruit"
+        elseif H.gachaReady() then wanted="Gacha" end
+        if wanted~=s.priority then
+            s.priority=wanted; s.epoch+=1; H.stop(); H.status("priority","Priority: "..wanted)
+        end
+    end
+    function H.setMode(m)
+        s.mode=s.mode==m and "None" or m
+        if s.mode=="Chest" then s.lastExplore=os.clock() end
+        if s.mode~="Boss" then s.boss.selected=nil; s.boss.retryAt=0 end
+        H.updatePriority()
+    end
+    function H.shutdown()
+        if not s.running then return end
+        s.running=false; s.epoch+=1; H.stop(); H.restoreClip()
+        for _,conn in ipairs(s.connections) do conn:Disconnect() end
+    end
+    function H.startLoops()
+        task.spawn(function()
+            while s.running do
+                local ok,e=pcall(function() H.factoryWatch(); H.updatePriority() end)
+                if not ok then warn("[Watchdog]",e) end
+                task.wait(0.25)
+            end
+        end)
+        task.spawn(function()
+            while s.running do
+                local ok,e=pcall(H.scan)
+                if not ok then warn("[Scanner]",e) end
+                task.wait(3)
+            end
+        end)
+        task.spawn(function()
+            while s.running do
+                local ok,e=pcall(function() H.clean(); H.updateUI() end)
+                if not ok then warn("[UI]",e) end
+                task.wait(1)
+            end
+        end)
+        local jobs={Factory=H.factoryStep,Fruit=H.collectStep,Gacha=H.gachaStep,Boss=H.bossStep,Chest=H.chestStep,Explore=H.exploreStep}
+        task.spawn(function()
+            while s.running do
+                local ok,e=pcall(function()
+                    H.updatePriority()
+                    local job=jobs[s.priority]
+                    if job then job(s.epoch) end
+                end)
+                if not ok then warn("[Hub 2.8]",e); H.status("movement","Error; see F9"); task.wait(1) end
+                task.wait(0.25)
+            end
+        end)
+    end
+end

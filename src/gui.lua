@@ -1,0 +1,133 @@
+return function(H)
+    local s,c=H.state,H.config
+    local U={}; H.ui=U
+    local function new(class,parent,props)
+        local o=Instance.new(class)
+        for k,v in pairs(props) do o[k]=v end
+        o.Parent=parent; return o
+    end
+    local function round(o) new("UICorner",o,{CornerRadius=UDim.new(0,8)}) end
+    local white=Color3.fromRGB(235,235,245)
+    local gold=Color3.fromRGB(255,210,90)
+    local green=Color3.fromRGB(125,255,170)
+    local purple=Color3.fromRGB(180,130,255)
+    local red=Color3.fromRGB(255,110,110)
+    local function label(parent,text,size,pos,color)
+        return new("TextLabel",parent,{Text=text,Size=size,Position=pos,TextColor3=color or white,BackgroundTransparency=1,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,TextSize=13,Font=Enum.Font.Gotham})
+    end
+    local function button(parent,text,size,pos,fn)
+        local o=new("TextButton",parent,{Text=text,Size=size,Position=pos,BackgroundColor3=Color3.fromRGB(42,40,58),TextColor3=white,TextSize=13,Font=Enum.Font.GothamBold,BorderSizePixel=0})
+        round(o); H.connect(o.MouseButton1Click,fn); return o
+    end
+    local buttons={}
+    function H.buildUI()
+        for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
+        U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
+        local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
+        local title=label(frame,"SECOND SEA HUB | V2.8",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
+        new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
+        new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
+        local order=0
+        local function row(h)
+            order+=1; return new("Frame",body,{Size=UDim2.new(1,-4,0,h),LayoutOrder=order,BackgroundTransparency=1})
+        end
+        local function line(key,text,color,h)
+            h=h or 25; local l=label(row(h),text,UDim2.new(1,0,1,0),UDim2.fromOffset(0,0),color)
+            if key then U[key]=l end; return l
+        end
+        local function heading(text,color) local l=line(nil,text,color,28); l.TextSize=15; l.Font=Enum.Font.GothamBold end
+        local function wide(text,fn) return button(row(32),text,UDim2.new(1,0,1,0),UDim2.fromOffset(0,0),fn) end
+        local function setting(key,title,after)
+            local o=wide(title,function() c[key]=not c[key]; if after then after() end; H.updatePriority() end)
+            buttons[key]={o=o,title=title}
+        end
+        local function mode(m,title)
+            buttons[m]={o=wide(title,function() H.setMode(m) end),title=title,mode=true}
+        end
+        local mini
+        mini=button(frame,"-",UDim2.fromOffset(28,26),UDim2.fromOffset(362,7),function()
+            s.minimized=not s.minimized; body.Visible=not s.minimized; frame.Size=UDim2.fromOffset(440,s.minimized and 40 or 690); mini.Text=s.minimized and "+" or "-"
+        end)
+        button(frame,"X",UDim2.fromOffset(28,26),UDim2.fromOffset(400,7),function() U.gui:Destroy() end)
+        H.connect(U.gui.Destroying,H.shutdown)
+        line("session","Connected: --"); line("server","Server age: unknown"); line("priority","Priority: None",green)
+        heading("FACTORY",red); setting("factory","Auto Factory",function() if not c.factory then H.endFactory("Disabled",false) end end)
+        line("factoryTimer","Next Factory: Unknown",gold); line("factory","Waiting for announcement"); line("coreHP","Core HP: --")
+        wide("Confirm Factory End",function() s.factory.lastEnd=os.clock() end)
+        heading("FRUITS",green); setting("collect","Auto Collect Fruit"); line("collect","Waiting for fruit"); line("fruitCount","Detected: 0"); line("fruitTimer","Next Fruit: Unknown",gold)
+        setting("alerts","Alerts"); setting("esp","Fruit ESP",function() for o in pairs(s.fruits) do if c.esp then H.marker(o) else H.removeMarker(o) end end end)
+        wide("Confirm Fruit Spawn",function() s.lastFruit=os.clock(); s.fruitAlerted=false end)
+        U.interval=wide("Spawn interval",function() c.fruitInterval=c.fruitInterval==2700 and 3600 or 2700; s.fruitAlerted=false end)
+        local tabs=row(32)
+        for i,name in ipairs({"Fruits","History","Chest Memory"}) do button(tabs,name,UDim2.fromScale(0.32,1),UDim2.fromScale((i-1)*0.34,0),function() s.view=name end) end
+        U.list=new("ScrollingFrame",row(145),{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB(24,26,36),BorderSizePixel=0,ScrollBarThickness=3,CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y})
+        new("UIListLayout",U.list,{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder})
+        heading("GACHA",purple); setting("gacha","Auto Buy Random Fruit",function() if c.gacha and not s.gacha.lastPurchase then s.gacha.nextAttempt=0 end end)
+        line("gachaTimer","Next Roll: Unknown",gold); line("balance","Beli: --"); line("price","Estimated price: --"); line("lastFruit","Last fruit: None",green); line("gacha","Inactive",nil,35)
+        heading("CHESTS AND EXPLORATION",gold); mode("Chest","Auto Chest"); mode("Explore","Auto Explore")
+        setting("highValue","High Value"); setting("fullMap","Full Map")
+        setting("noClip","No Clip",function() if not c.noClip then H.restoreClip() end end)
+        U.speed=wide("Speed: "..c.speed,function()
+            local i=table.find(c.speeds,c.speed) or 1; c.speed=c.speeds[i%#c.speeds+1]
+        end)
+        wide("Clear Memory",function() s.memory={}; s.retries={} end)
+        wide("Reset Route",function() H.generateRoute(); if s.priority=="Chest" or s.priority=="Explore" then s.epoch+=1; H.stop() end end)
+        heading("SECOND SEA BOSSES",red); mode("Boss","Auto Boss Quest")
+        U.weapon=wide("Weapon: "..c.weapon,function()
+            local seen,tools={},{}
+            for o in pairs(H.inventory()) do if not H.fruitName(o) and not seen[o.Name] then seen[o.Name]=true; table.insert(tools,o.Name) end end
+            table.sort(tools)
+            if #tools>0 then local i=table.find(tools,c.weapon) or 0; c.weapon=tools[i%#tools+1] end
+        end)
+        line("boss","Boss inactive",nil,35); line("bossHP","Boss HP: --")
+        heading("STATISTICS",purple); line("movement","Inactive"); line("stats",""); line("route",""); line("memory","")
+    end
+    local function listRow(text,i)
+        local l=label(U.list,text,UDim2.new(1,-8,0,58),UDim2.fromOffset(0,0),white)
+        l.LayoutOrder=i
+    end
+    function H.updateUI()
+        if not U.gui or not U.gui.Parent then return end
+        local now,f,g=os.clock(),s.factory,s.gacha
+        for k,x in pairs(buttons) do
+            local on=x.mode and s.mode==k or (not x.mode and c[k])
+            x.o.Text=x.title..(on and ": ON" or ": OFF")
+            x.o.BackgroundColor3=on and Color3.fromRGB(35,85,55) or Color3.fromRGB(42,40,58)
+        end
+        U.speed.Text="Speed: "..c.speed; U.weapon.Text="Weapon: "..c.weapon; U.interval.Text="Spawn interval: "..c.fruitInterval/60.." min"
+        local connected=H.world.DistributedGameTime
+        U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
+        U.priority.Text="Priority: "..s.priority
+        U.factoryTimer.Text=f.active and (now<f.opens and "Opens in: "..H.fmt(f.opens-now) or "Raid estimate: "..H.fmt(f.deadline-now)) or (f.lastEnd and "Next Factory ~ "..H.fmt(c.factoryInterval-(now-f.lastEnd)) or "Next Factory: Unknown")
+        U.fruitTimer.Text=s.lastFruit and "Next Fruit ~ "..H.fmt(c.fruitInterval-(now-s.lastFruit)) or "Next Fruit: Unknown"
+        if s.lastFruit and now-s.lastFruit>=c.fruitInterval and not s.fruitAlerted then s.fruitAlerted=true; H.notify("Fruit timer","Expected spawn window") end
+        U.balance.Text="Beli: "..tostring(H.data("Beli") or "Unknown"); U.price.Text="Estimated price: "..tostring(H.price() or "Unknown")
+        U.lastFruit.Text="Last fruit: "..g.lastFruit.." | Bought: "..s.counts.gacha
+        U.gachaTimer.Text=f.active and "Paused | Factory" or s.priority=="Fruit" and "Paused | Fruit" or g.lastPurchase and now<g.lastPurchase+c.gachaInterval and "Next Roll ~ "..H.fmt(g.lastPurchase+c.gachaInterval-now) or g.busy and "Gacha active" or not c.gacha and "Disabled" or "Next check: "..H.fmt(g.nextAttempt-now)
+        U.stats.Text=string.format("Chests: %d | Bosses: %d | Cores: %d",s.counts.chests,s.counts.bosses,s.counts.cores)
+        U.route.Text="Explored: "..s.explored.."/"..#s.route; U.memory.Text="Chest Memory: "..#s.memory
+        local n=0
+        for o,x in pairs(s.fruits) do
+            n+=1; H.marker(o)
+            local marker=s.markers[o]
+            if marker and marker:FindFirstChild("Info") then local d=H.distance(o); marker.Info.Text=x.name.."\n"..(d==math.huge and "Unknown" or math.floor(d).." studs") end
+        end
+        U.fruitCount.Text="Detected: "..n.." | Collected: "..s.counts.collected.." | Total: "..s.counts.fruits
+        if s.minimized then return end
+        local scroll=U.list.CanvasPosition
+        for _,o in ipairs(U.list:GetChildren()) do if o:IsA("TextLabel") then o:Destroy() end end
+        local i=0
+        if s.view=="History" then for _,x in ipairs(s.history) do i+=1; listRow(x,i) end
+        elseif s.view=="Chest Memory" then
+            for _,x in ipairs(s.memory) do i+=1; listRow(x.kind.." | "..H.fmt(x.expires-now)..string.format("\n%.0f, %.0f, %.0f",x.pos.X,x.pos.Y,x.pos.Z),i) end
+        else
+            for o,x in pairs(s.fruits) do
+                local p=H.pos(o); local d=H.distance(o)
+                i+=1; listRow(x.name.." | "..(d==math.huge and "Unknown" or math.floor(d).." studs")..(p and string.format("\n%.0f, %.0f, %.0f",p.X,p.Y,p.Z) or "").." | "..H.fmt(now-x.found),i)
+            end
+        end
+        if i==0 then listRow("No entries",1) end
+        U.list.CanvasPosition=scroll
+    end
+end

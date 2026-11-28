@@ -1,0 +1,102 @@
+return function(H)
+    local s,c=H.state,H.config
+    local P=game:GetService("Players")
+    H.world=game:GetService("Workspace")
+    H.run=game:GetService("RunService")
+    H.rs=game:GetService("ReplicatedStorage")
+    H.chat=game:GetService("TextChatService")
+    H.starter=game:GetService("StarterGui")
+    H.player=P.LocalPlayer
+    H.pg=H.player:WaitForChild("PlayerGui")
+    function H.norm(n) return tostring(n):lower():gsub("[%s_%-]","") end
+    function H.fmt(t)
+        t=math.max(0,math.floor(t))
+        return string.format("%02d:%02d:%02d",math.floor(t/3600),math.floor(t/60)%60,t%60)
+    end
+    function H.log(msg)
+        print("[Hub 2.8] "..msg)
+        table.insert(s.history,1,os.date("%H:%M:%S").." | "..msg)
+        if #s.history>80 then table.remove(s.history) end
+    end
+    function H.notify(title,msg)
+        H.log(msg)
+        if c.alerts then pcall(function() H.starter:SetCore("SendNotification",{Title=title,Text=msg,Duration=8}) end) end
+    end
+    function H.connect(signal,fn)
+        local connection=signal:Connect(fn)
+        table.insert(s.connections,connection)
+        return connection
+    end
+    function H.char()
+        local ch=H.player.Character
+        if ch then return ch,ch:FindFirstChild("HumanoidRootPart"),ch:FindFirstChildOfClass("Humanoid") end
+    end
+    function H.part(o)
+        if not o then return end
+        if o:IsA("BasePart") then return o end
+        for _,n in ipairs({"HumanoidRootPart","Handle"}) do
+            local p=o:FindFirstChild(n,true)
+            if p and p:IsA("BasePart") then return p end
+        end
+        if o:IsA("Model") and o.PrimaryPart then return o.PrimaryPart end
+        return o:FindFirstChildWhichIsA("BasePart",true)
+    end
+    function H.pos(o) local p=H.part(o) return p and p.Position end
+    function H.stable(o) return o:IsA("Model") and o:GetPivot().Position or H.pos(o) end
+    function H.distance(o)
+        local _,r=H.char()
+        local p=H.pos(o)
+        return r and p and (r.Position-p).Magnitude or math.huge
+    end
+    function H.insideCharacter(o)
+        local p=o.Parent
+        while p and p~=H.world do
+            if p:IsA("Tool") or p:IsA("Backpack") or (p:IsA("Model") and p:FindFirstChildOfClass("Humanoid")) then return true end
+            p=p.Parent
+        end
+        return false
+    end
+    function H.data(n)
+        local d=H.player:FindFirstChild("Data")
+        local v=d and d:FindFirstChild(n)
+        return v and tonumber(v.Value)
+    end
+    function H.price()
+        local lv=H.data("Level")
+        return lv and lv>=50 and 25000+150*(lv-1) or nil
+    end
+    function H.remote()
+        local f=H.rs:FindFirstChild("Remotes")
+        local r=f and f:FindFirstChild("CommF_")
+        return r and r:IsA("RemoteFunction") and r or nil
+    end
+    function H.inventory()
+        local out={}
+        local function scan(o)
+            if o then for _,v in ipairs(o:GetChildren()) do if v:IsA("Tool") then out[v]=true end end end
+        end
+        scan(H.player:FindFirstChild("Backpack")); scan(H.player.Character)
+        return out
+    end
+    function H.owned(o)
+        local b=H.player:FindFirstChild("Backpack")
+        local ch=H.player.Character
+        return (b and o:IsDescendantOf(b)) or (ch and o:IsDescendantOf(ch)) or false
+    end
+    function H.active(v) return s.running and s.epoch==v and s.priority~="None" end
+    function H.enemy(name,alias)
+        local f=H.world:FindFirstChild("Enemies")
+        if not f then return end
+        for _,o in ipairs(f:GetChildren()) do
+            local n=o.Name:gsub("%s*%[.*",""):gsub("%s+$",""):lower()
+            if o:IsA("Model") and (n==name:lower() or (alias and n==alias:lower())) then
+                local h=o:FindFirstChildOfClass("Humanoid")
+                local r=H.part(o)
+                if h and r and h.Health>0 then return o,h,r end
+            end
+        end
+    end
+    function H.status(key,msg)
+        if H.ui and H.ui[key] then H.ui[key].Text=msg end
+    end
+end
