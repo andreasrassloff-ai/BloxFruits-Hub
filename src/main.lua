@@ -5,5 +5,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.17","Auto Store / confirmed full-storage drop")
+    H.notify("Second Sea Hub V2.8.18","Gacha dialog cleanup and farm return")
 end
