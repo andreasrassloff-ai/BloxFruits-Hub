@@ -12,7 +12,27 @@ return function(H)
         chestTypes={Diamond={rank=3,cd=720},Gold={rank=2,cd=360},Silver={rank=1,cd=180},Unknown={rank=0,cd=720}},
         fallbackMobs={
             {name="Water Fighter",level=1450,quest="ForgottenQuest",questIndex=2,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3263,299,-10553)},
-            {name="Sea Soldier",level=1425,quest="ForgottenQuest",questIndex=1,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3185,59,-9664)}
+            {name="Sea Soldier",level=1425,quest="ForgottenQuest",questIndex=1,mob=true,giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3185,59,-9664)},
+            {name="Snow Lurker",level=1375,quest="FrostQuest",questIndex=2,mob=true,giver=Vector3.new(5668,28,-6485),spawn=Vector3.new(5628,58,-6618)},
+            {name="Arctic Warrior",level=1350,quest="FrostQuest",questIndex=1,mob=true,giver=Vector3.new(5668,28,-6485),spawn=Vector3.new(5935,77,-6473)},
+            {name="Ship Officer",level=1325,quest="ShipQuest2",questIndex=2,mob=true,giver=Vector3.new(971,125,33246),spawn=Vector3.new(955,181,33332)},
+            {name="Ship Steward",level=1300,quest="ShipQuest2",questIndex=1,mob=true,giver=Vector3.new(971,125,33246),spawn=Vector3.new(944,130,33444)},
+            {name="Ship Engineer",level=1275,quest="ShipQuest1",questIndex=2,mob=true,giver=Vector3.new(1040,125,32911),spawn=Vector3.new(886,40,32801)},
+            {name="Ship Deckhand",level=1250,quest="ShipQuest1",questIndex=1,mob=true,giver=Vector3.new(1040,125,32911),spawn=Vector3.new(921,126,33088)},
+            {name="Lava Pirate",level=1200,quest="FireSideQuest",questIndex=2,mob=true,giver=Vector3.new(-5429,16,-5298),spawn=Vector3.new(-5251,55,-4774)},
+            {name="Magma Ninja",level=1175,quest="FireSideQuest",questIndex=1,mob=true,giver=Vector3.new(-5429,16,-5298),spawn=Vector3.new(-5462,130,-5836)},
+            {name="Horned Warrior",level=1125,quest="IceSideQuest",questIndex=2,mob=true,giver=Vector3.new(-6062,16,-4902),spawn=Vector3.new(-6293,91,-5503)},
+            {name="Lab Subordinate",level=1100,quest="IceSideQuest",questIndex=1,mob=true,giver=Vector3.new(-6062,16,-4902),spawn=Vector3.new(-5721,63,-4785)},
+            {name="Winter Warrior",level=1050,quest="SnowMountainQuest",questIndex=2,mob=true,giver=Vector3.new(607,401,-5371),spawn=Vector3.new(1234,457,-5174)},
+            {name="Snow Trooper",level=1000,quest="SnowMountainQuest",questIndex=1,mob=true,giver=Vector3.new(607,401,-5371),spawn=Vector3.new(535,433,-5485)},
+            {name="Vampire",level=975,quest="ZombieQuest",questIndex=2,mob=true,giver=Vector3.new(-5494,49,-795),spawn=Vector3.new(-5806,17,-1164)},
+            {name="Zombie",level=950,quest="ZombieQuest",questIndex=1,mob=true,giver=Vector3.new(-5494,49,-795),spawn=Vector3.new(-5536,101,-836)},
+            {name="Marine Captain",level=900,quest="MarineQuest3",questIndex=2,mob=true,giver=Vector3.new(-2441,73,-3218),spawn=Vector3.new(-2335,80,-3246)},
+            {name="Marine Lieutenant",level=875,quest="MarineQuest3",questIndex=1,mob=true,giver=Vector3.new(-2441,73,-3218),spawn=Vector3.new(-2489,85,-3152)},
+            {name="Factory Staff",level=800,quest="Area2Quest",questIndex=2,mob=true,giver=Vector3.new(636,73,918),spawn=Vector3.new(533,128,356)},
+            {name="Swan Pirate",level=775,quest="Area2Quest",questIndex=1,mob=true,giver=Vector3.new(636,73,918),spawn=Vector3.new(1065,138,1324)},
+            {name="Mercenary",level=725,quest="Area1Quest",questIndex=2,mob=true,giver=Vector3.new(-428,73,1836),spawn=Vector3.new(-865,122,1453)},
+            {name="Raider",level=700,quest="Area1Quest",questIndex=1,mob=true,giver=Vector3.new(-428,73,1836),spawn=Vector3.new(69,94,2430)}
         },
         bosses={
             {name="Tide Keeper",level=1475,quest="ForgottenQuest",giver=Vector3.new(-3056,240,-10145),spawn=Vector3.new(-3711,77,-11469)},
