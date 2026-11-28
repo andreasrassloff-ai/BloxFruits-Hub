@@ -23,3 +23,7 @@
 
 ### 2.8.4
 - Observe changed HUD time messages throughout the purchase confirmation window even when a server cooldown is available; prefer HUD time. Log raw HUD and competing parsed time values for diagnosis. Do not guess the unit of generic remaining-time numeric fields.
+
+### 2.8.5
+- Boss hover follows target with adaptive 6/4/3-stud heights.
+- Try Tool activation and alternative M1 input methods if boss HP does not decrease. Preserve 40% HP retreat and 95% recovery. No server-side range modification or guaranteed damage.
