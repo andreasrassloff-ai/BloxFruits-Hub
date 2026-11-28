@@ -830,15 +830,32 @@ return function(H)
             task.wait(0.35)
         end
     end
-    local function choose()
-        local fallback
+    -- Only select bosses whose live model is currently replicated to this client.
+    local function scanAlive()
+        local live={}
+        local names={}
+        local level=H.data("Level") or 0
         for _,info in ipairs(c.bosses) do
-            if (H.data("Level") or 0)>=info.level and (b.cooldowns[info.name] or 0)<=os.clock() then
-                fallback=fallback or info
-                if H.enemy(info.name,info.alias) then return info end
+            if level>=info.level then
+                local o,h,r=H.enemy(info.name,info.alias)
+                if o and h and r then
+                    table.insert(live,info)
+                    table.insert(names,info.name)
+                end
             end
         end
-        return fallback
+        local summary=#names>0 and table.concat(names,", ") or "None visible"
+        H.status("bossScan","Alive ("..#names.."): "..summary)
+        if b.lastScan~=summary then
+            b.lastScan=summary
+            H.log("Live boss scan: "..summary)
+        end
+        return live
+    end
+    local function choose(live,exclude)
+        for _,info in ipairs(live) do
+            if info~=exclude and (b.cooldowns[info.name] or 0)<=os.clock() then return info end
+        end
     end
     local function accept(info,v)
         H.status("boss","Flying to quest giver: "..info.name)
@@ -846,6 +863,7 @@ return function(H)
         task.wait(0.5)
         if not H.active(v) then return false end
         if questState()==true then return match(info) end
+        if not H.enemy(info.name,info.alias) then return false end
         local remote=H.remote()
         if not remote then H.status("boss","Quest remote unavailable"); return false end
         H.status("boss","Accepting: "..info.name)
@@ -863,32 +881,13 @@ return function(H)
     end
     local function fight(info,v)
         if not match(info) or H.bossRisk() then return end
-        b.engaged=info
         local o,h,r=H.enemy(info.name,info.alias)
-        if not o then
-            H.status("boss","Flying to boss: "..info.name)
-            if not H.fly(info.spawn+Vector3.new(0,4,0),v) then return end
-            b.wait=b.wait or os.clock()
-            for _=1,10 do
-                if not H.active(v) then return end
-                o,h,r=H.enemy(info.name,info.alias)
-                if o then break end
-                task.wait(1)
-            end
-        end
-        if not o then
-            H.status("boss","Waiting for "..info.name)
-            if b.owned==info.name and b.wait and os.clock()-b.wait>60 and match(info) and H.active(v) then
-                local remote=H.remote()
-                if remote then pcall(function() remote:InvokeServer("AbandonQuest") end) end
-                if not match(info) then b.cooldowns[info.name]=os.clock()+180; b.selected=nil; b.owned=nil; b.wait=nil; b.engaged=nil end
-            end
-            return
-        end
+        if not o then return end
+        b.engaged=info
         b.wait=nil
         local start=os.clock()
         while H.active(v) and s.priority=="Boss" do
-            if h.Health<=0 then s.counts.bosses+=1; H.notify("Boss defeated",info.name); b.cooldowns[info.name]=os.clock()+120; b.selected=nil; b.owned=nil; b.engaged=nil; return end
+            if h.Health<=0 then s.counts.bosses+=1; H.notify("Boss defeated",info.name); b.cooldowns[info.name]=os.clock()+3; b.selected=nil; b.owned=nil; b.engaged=nil; return end
             if H.bossSafetyNeeded() then H.updatePriority(); return end
             if not o:IsDescendantOf(H.world) or not match(info) or os.clock()-start>180 then return end
             H.status("boss","Attacking "..info.name); H.status("bossHP",string.format("Boss HP: %.0f / %.0f",h.Health,h.MaxHealth))
@@ -899,20 +898,54 @@ return function(H)
         local risk=H.bossRisk()
         if risk then H.status("boss",risk.." | boss paused"); return end
         if os.clock()<b.retryAt then return end
+        local live=scanAlive()
+        local current
         if questState()==true then
+            for _,info in ipairs(c.bosses) do if match(info) then current=info; break end end
+            if not current then H.status("boss","Different quest active; preserved"); b.retryAt=os.clock()+2; return end
+        end
+        local info
+        if current and H.enemy(current.name,current.alias) then
+            info=current
+        else
+            info=choose(live,current)
+        end
+        if not info then
             b.selected=nil
-            for _,info in ipairs(c.bosses) do if match(info) then b.selected=info; break end end
-            if not b.selected then H.status("boss","Different quest active"); return end
-        else b.selected=b.selected or choose() end
-        local info=b.selected
-        if not info then H.status("boss","No eligible boss"); return end
+            H.status("boss","No eligible live boss visible; rescanning")
+            H.status("bossHP","Boss HP: --")
+            b.retryAt=os.clock()+2
+            return
+        end
+        if current and current~=info then
+            -- Switch only a recognized boss quest, never an unrelated quest.
+            if not H.active(v) then return end
+            local remote=H.remote()
+            if not remote then H.status("boss","Quest remote unavailable"); b.retryAt=os.clock()+2; return end
+            H.status("boss","Switching: "..current.name.." -> "..info.name)
+            local ok,err=pcall(function() remote:InvokeServer("AbandonQuest") end)
+            if not ok then warn("[Boss switch]",err); b.retryAt=os.clock()+3; return end
+            for _=1,12 do
+                if not H.active(v) then return end
+                if questState()~=true then break end
+                task.wait(0.25)
+            end
+            if questState()==true then
+                H.status("boss","Previous quest still active; retrying")
+                b.retryAt=os.clock()+3
+                return
+            end
+            b.owned=nil; b.wait=nil; b.selected=nil
+        end
+        b.selected=info
         if not match(info) and not accept(info,v) then
-            if H.active(v) then b.retryAt=os.clock()+10 end
+            if H.active(v) then b.cooldowns[info.name]=os.clock()+10; b.selected=nil; b.retryAt=os.clock()+0.5 end
             return
         end
         if H.active(v) then
             local ok,err=pcall(fight,info,v)
             H.releaseBossPose()
+            if not b.retreating and not H.bossSafetyNeeded() then b.engaged=nil end
             if not ok then error(err) end
         end
     end
@@ -1331,7 +1364,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,"SECOND SEA HUB | V2.8.10",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,"SECOND SEA HUB | V2.8.11",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -1393,7 +1426,7 @@ return function(H)
             c.bossHoverHeight=c.bossHoverHeights[i%#c.bossHoverHeights+1]
             U.hoverHeight.Text="Boss hover: "..c.bossHoverHeight.." studs"
         end)
-        line("boss","Boss inactive",nil,35); line("bossHP","Boss HP: --"); line("attackMode","M1: idle",nil,35); line("hover","Hover: idle",nil,35); line("playerHP","Player HP: --"); line("bossSafety","Boss safety: enabled",green,35)
+        line("boss","Boss inactive",nil,35); line("bossScan","Alive: scanning",nil,60); line("bossHP","Boss HP: --"); line("attackMode","M1: idle",nil,35); line("hover","Hover: idle",nil,35); line("playerHP","Player HP: --"); line("bossSafety","Boss safety: enabled",green,35)
         heading("STATISTICS",purple); line("movement","Inactive"); line("stats",""); line("route",""); line("memory","")
     end
     local function listRow(text,i)
@@ -1464,6 +1497,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Second Sea Hub V2.8.10","Automatic Gacha dialog fallback")
+    H.notify("Second Sea Hub V2.8.11","Live boss selection / automatic quest switching")
 end
 end)()(H)
