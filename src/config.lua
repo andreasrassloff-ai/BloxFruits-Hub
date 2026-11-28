@@ -4,7 +4,7 @@ return function(H)
         factory=true, collect=true, gacha=false, noClip=false, esp=true,
         alerts=true, highValue=true, fullMap=true, weapon="Electric Claw",
         bossRetreatHP=0.40, bossResumeHP=0.95, bossRetreatDistance=180,
-        bossHoverHeight=6, bossHoverHeights={4,6,10,14,18}, bossM1Interval=0.20,
+        bossHoverHeight=6, bossHoverHeights={4,6,8,14,18}, bossM1Interval=0.20,
         reserve=0, factoryInterval=5400, gachaInterval=7200,
         fruitInterval=(function() local d=os.date("!*t").wday return (d==1 or d==7) and 2700 or 3600 end)(),
         factoryPos=Vector3.new(448.47,199.36,-441.39),
