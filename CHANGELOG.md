@@ -93,3 +93,6 @@
 
 ### 2.8.27
 - Prefer Tool:Activate/Deactivate for M1; remove global mouse1click and only use virtual input fallback while Roblox is focused. Use Tool only in background; game/executor may still require focus. Bound quest and entrance remote waits to 12 seconds without duplicating pending same-command requests. Clean combat state after worker exceptions and show worker step age and window focus. Purchase/storage requests unchanged to avoid duplicate irreversible actions. Live validation pending.
+
+### 2.8.28
+- Require X then F8 to intentionally stop; avoid simulated combat clicks overlapping Hub. Reuse list rows, prune disconnected event connections, log periodic heartbeat and explicit stop reasons. No recovery after external process termination; live test pending.
