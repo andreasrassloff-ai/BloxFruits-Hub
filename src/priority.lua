@@ -46,15 +46,30 @@ return function(H)
                 task.wait(1)
             end
         end)
+        s.workerLastStep=os.clock()
         local jobs={BossSafety=H.bossSafetyStep,FactorySafety=H.factorySafetyStep,Factory=H.factoryStep,Store=H.storeStep,Fruit=H.collectStep,Gacha=H.gachaStep,Level=H.levelStep,Chest=H.chestStep,Explore=H.exploreStep}
         task.spawn(function()
             while s.running do
                 local ok,e=pcall(function()
                     H.updatePriority()
                     local job=jobs[s.priority]
+                    s.workerLastStep=os.clock()
+                    s.workerJob=s.priority
                     if job then job(s.epoch) end
+                    s.workerLastStep=os.clock()
+                    s.workerJob=nil
                 end)
-                if not ok then warn("[Hub 2.8]",e); H.status("movement","Error; see F9"); task.wait(1) end
+                if not ok then
+                    s.workerError=tostring(e)
+                    s.workerLastStep=os.clock()
+                    s.workerJob=nil
+                    warn("[Hub 2.8]",e)
+                    pcall(H.releaseBossPose)
+                    if not s.boss.retreating then s.boss.engaged=nil; s.boss.attackState=nil end
+                    if not s.factory.retreating then s.factory.engaged=false; s.factory.attackState=nil end
+                    H.status("movement","Error; retrying; see F9")
+                    task.wait(1)
+                end
                 task.wait(0.25)
             end
         end)
