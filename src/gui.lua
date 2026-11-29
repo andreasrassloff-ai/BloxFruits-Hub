@@ -24,7 +24,8 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.27",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        U.frame=frame
+        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.28",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -49,8 +50,24 @@ return function(H)
         mini=button(frame,"-",UDim2.fromOffset(28,26),UDim2.fromOffset(362,7),function()
             s.minimized=not s.minimized; body.Visible=not s.minimized; frame.Size=UDim2.fromOffset(440,s.minimized and 40 or 690); mini.Text=s.minimized and "+" or "-"
         end)
-        button(frame,"X",UDim2.fromOffset(28,26),UDim2.fromOffset(400,7),function() U.gui:Destroy() end)
-        H.connect(U.gui.Destroying,H.shutdown)
+        local closeUntil=0
+        local closeButton
+        closeButton=button(frame,"X",UDim2.fromOffset(28,26),UDim2.fromOffset(400,7),function()
+            closeUntil=os.clock()+5
+            closeButton.Text="?"
+            H.log("Close requested: press F8 within 5s to stop")
+            H.notify("Close Hub","Press F8 within 5 seconds to confirm")
+            task.delay(5,function()
+                if closeButton.Parent and os.clock()>=closeUntil then closeButton.Text="X" end
+            end)
+        end)
+        H.connect(game:GetService("UserInputService").InputBegan,function(input)
+            if input.KeyCode==Enum.KeyCode.F8 and os.clock()<closeUntil then
+                H.shutdown("User confirmed close")
+                U.gui:Destroy()
+            end
+        end)
+        H.connect(U.gui.Destroying,function() H.shutdown("Hub GUI destroyed externally") end)
         line("session","Connected: --"); line("server","Server age: unknown"); line("priority","Priority: None",green)
         heading(c.sea==3 and "CASTLE RAID" or c.sea==2 and "FACTORY" or "SEA EVENTS",red); if c.sea==2 or c.sea==3 then setting("factory",c.sea==3 and "Auto Castle Raid" or "Auto Factory",function() if not c.factory then H.endFactory("Disabled",false) end end) end
         line("factoryTimer","Next Factory: Unknown",gold); line("factory","Waiting for announcement"); line("coreHP","Core HP: --")
@@ -94,11 +111,12 @@ return function(H)
             U.hoverHeight.Text="Farm hover: "..c.bossHoverHeight.." studs"
         end)
         line("boss","Quest farm inactive",nil,35); line("bossScan","Alive: scanning",nil,60); line("fallback","Quest: standby",nil,35); line("bossHP","Boss HP: --"); line("attackMode","M1: idle",nil,35); line("hover","Hover: idle",nil,35); line("playerHP","Player HP: --"); line("bossSafety","Combat safety: enabled",green,35)
-        heading("STATISTICS",purple); line("movement","Inactive"); line("worker","Worker: starting",nil,35); line("stats",""); line("route",""); line("memory","")
+        heading("STATISTICS",purple); line("movement","Inactive"); line("worker","Worker: starting",nil,35); line("healthStatus","Session: starting",nil,35); line("stats",""); line("route",""); line("memory","")
     end
     local function listRow(text,i)
         local l=label(U.list,text,UDim2.new(1,-8,0,58),UDim2.fromOffset(0,0),white)
         l.LayoutOrder=i
+        return l
     end
     function H.updateUI()
         if not U.gui or not U.gui.Parent then return end
@@ -119,6 +137,7 @@ return function(H)
         U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
         local age=math.floor(now-(s.workerLastStep or now))
         U.worker.Text="Worker: "..(s.workerJob or "Ready").." | Step: "..age.."s | Window: "..(s.windowFocused==false and "background" or "active")
+        U.healthStatus.Text="Runtime: "..H.fmt(now-(s.startedAt or now)).." | Connections: "..#s.connections
         U.priority.Text="Priority: "..(c.sea==3 and s.priority=="Factory" and "Castle Raid" or s.priority)
         local level=H.data("Level")
         U.farmLevel.Text="Your level: "..tostring(level or "Waiting for level")
@@ -153,18 +172,30 @@ return function(H)
         U.fruitCount.Text="Detected: "..n.." | Collected: "..s.counts.collected.." | Total: "..s.counts.fruits
         if s.minimized then return end
         local scroll=U.list.CanvasPosition
-        for _,o in ipairs(U.list:GetChildren()) do if o:IsA("TextLabel") then o:Destroy() end end
-        local i=0
-        if s.view=="History" then for _,x in ipairs(s.history) do i+=1; listRow(x,i) end
+        local entries={}
+        if s.view=="History" then
+            for _,x in ipairs(s.history) do table.insert(entries,x) end
         elseif s.view=="Chest Memory" then
-            for _,x in ipairs(s.memory) do i+=1; listRow(x.kind.." | "..H.fmt(x.expires-now)..string.format("\n%.0f, %.0f, %.0f",x.pos.X,x.pos.Y,x.pos.Z),i) end
+            for _,x in ipairs(s.memory) do
+                table.insert(entries,x.kind.." | "..H.fmt(x.expires-now)..string.format("\n%.0f, %.0f, %.0f",x.pos.X,x.pos.Y,x.pos.Z))
+            end
         else
             for o,x in pairs(s.fruits) do
                 local p=H.pos(o); local d=H.distance(o)
-                i+=1; listRow(x.name.." | "..(d==math.huge and "Unknown" or math.floor(d).." studs")..(p and string.format("\n%.0f, %.0f, %.0f",p.X,p.Y,p.Z) or "").." | "..H.fmt(now-x.found),i)
+                table.insert(entries,x.name.." | "..(d==math.huge and "Unknown" or math.floor(d).." studs")..(p and string.format("\n%.0f, %.0f, %.0f",p.X,p.Y,p.Z) or "").." | "..H.fmt(now-x.found))
             end
+            table.sort(entries)
         end
-        if i==0 then listRow("No entries",1) end
+        if #entries==0 then entries[1]="No entries" end
+        U.rows=U.rows or {}
+        for i,value in ipairs(entries) do
+            local l=U.rows[i]
+            if not l or not l.Parent then
+                l=listRow(value,i); U.rows[i]=l
+            elseif l.Text~=value then l.Text=value end
+            l.Visible=true
+        end
+        for i=#entries+1,#U.rows do U.rows[i].Visible=false end
         U.list.CanvasPosition=scroll
     end
 end
