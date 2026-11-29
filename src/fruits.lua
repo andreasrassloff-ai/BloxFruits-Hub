@@ -3,19 +3,32 @@ return function(H)
     local names={}
     for _,n in ipairs({"Rocket","Spin","Blade","Chop","Spring","Bomb","Smoke","Spike","Flame","Eagle","Falcon","Ice","Sand","Dark","Diamond","Light","Rubber","Barrier","Creation","Ghost","Revive","Magma","Quake","Buddha","Love","Spider","String","Sound","Phoenix","Portal","Door","Rumble","Lightning","Pain","Paw","Blizzard","Gravity","Mammoth","T-Rex","Dough","Shadow","Venom","Control","Spirit","Soul","Gas","Leopard","Tiger","Yeti","Kitsune","Dragon","Dragon East","Dragon West","East Dragon","West Dragon","Magnet","Kilo"}) do names[H.norm(n)]=true end
     local function known(n)
-        local x=H.norm(n)
+        local x=H.norm(n):gsub("%b[]",""):gsub("%b()","")
         if x=="fruit" or names[x] or names[x:gsub("fruit$",""):gsub("^fruit","")] then return true end
         local a,b=tostring(n):match("^(.+)%-(.+)$")
         return a and b and H.norm(a)==H.norm(b) and names[H.norm(a)] or false
     end
     function H.fruitName(o)
         local a=o:GetAttribute("OriginalName")
-        return (a and known(a)) or known(o.Name) or (o:IsA("Tool") and o.ToolTip:lower():find("blox fruit",1,true)) or false
+        if (a and known(a)) or known(o.Name) then return true end
+        for _,key in ipairs({"FruitName","FruitType","FruitId"}) do
+            local value=o:GetAttribute(key)
+            if type(value)=="string" and known(value) then return true end
+        end
+        return o:IsA("Tool") and o.ToolTip:lower():find("blox fruit",1,true)~=nil or false
     end
-    function H.fruitDisplay(o) return tostring(o:GetAttribute("OriginalName") or o.Name) end
+    function H.fruitDisplay(o)
+        return tostring(o:GetAttribute("OriginalName") or o:GetAttribute("FruitName") or o.Name)
+    end
     function H.isFruit(o)
         if not o:IsDescendantOf(H.world) or (not o:IsA("Tool") and not o:IsA("Model")) or H.insideCharacter(o) or not H.fruitName(o) then return false end
-        if o:IsA("Model") and (o:FindFirstChildOfClass("Humanoid") or not o:FindFirstChild("Handle",true)) then return false end
+        if o:IsA("Model") then
+            if o:FindFirstChildOfClass("Humanoid") then return false end
+            local handle=o:FindFirstChild("Handle",true)
+            local identity=o:GetAttribute("OriginalName") or o:GetAttribute("FruitName") or o:GetAttribute("FruitType")
+            -- Allow handle-less models only when they carry a recognized fruit identity.
+            if not handle and not (type(identity)=="string" and known(identity)) then return false end
+        end
         local p=o.Parent
         while p and p~=H.world do
             if p:IsA("Model") and H.fruitName(p) then return false end
@@ -213,17 +226,26 @@ return function(H)
         if s.markers[o] then s.markers[o]:Destroy(); s.markers[o]=nil end
     end
     function H.marker(o)
-        if not c.esp or s.markers[o] or not H.ui then return end
+        if not c.esp or not H.ui or not H.ui.gui or not H.ui.gui.Parent then return end
+        if not H.isFruit(o) then H.removeMarker(o); return end
         local p=H.part(o)
-        if not p then return end
+        if not p then H.removeMarker(o); return end
+        local existing=s.markers[o]
+        if existing and existing.Parent and existing.Adornee==p and existing:FindFirstChild("Info") then
+            existing.Enabled=true
+            return
+        end
+        H.removeMarker(o)
         local g=Instance.new("BillboardGui")
-        g.Adornee=p; g.AlwaysOnTop=true; g.Size=UDim2.fromOffset(220,65); g.StudsOffset=Vector3.new(0,4,0); g.MaxDistance=30000
+        g.Name="FruitESPMarker"; g.Adornee=p; g.AlwaysOnTop=true; g.Enabled=true
+        g.Size=UDim2.fromOffset(220,65); g.StudsOffset=Vector3.new(0,4,0); g.MaxDistance=30000
         local t=Instance.new("TextLabel")
         t.Name="Info"; t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.TextColor3=Color3.fromRGB(125,255,170); t.TextStrokeTransparency=0.2; t.TextSize=16; t.TextWrapped=true; t.Text=H.fruitDisplay(o); t.Parent=g
         g.Parent=H.ui.gui; s.markers[o]=g
     end
     function H.registerFruit(o)
-        if not s.running or not H.isFruit(o) or s.fruits[o] or ignoreDropped(o) then return end
+        if not s.running or not H.isFruit(o) or ignoreDropped(o) then return end
+        if s.fruits[o] then H.marker(o); return end
         local p=H.pos(o)
         if not p then return end
         local now,n=os.clock(),H.fruitDisplay(o)
@@ -237,13 +259,14 @@ return function(H)
     end
     function H.startFruit()
         local pending={}
+        s.fruitListenerActive=true
         H.connect(H.world.DescendantAdded,function(o)
             if not s.running then return end
             local p=o
             for _=1,6 do
                 if not p or p==H.world then break end
                 if (p:IsA("Tool") or p:IsA("Model")) and H.fruitName(p) then
-                    pending[p]=os.clock()+0.3
+                    pending[p]=pending[p] or os.clock()+0.3
                 end
                 p=p.Parent
             end
