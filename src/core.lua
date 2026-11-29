@@ -22,6 +22,11 @@ return function(H)
         H.log(msg)
         if c.alerts then pcall(function() H.starter:SetCore("SendNotification",{Title=title,Text=msg,Duration=8}) end) end
     end
+    function H.pruneConnections()
+        for i=#s.connections,1,-1 do
+            if not s.connections[i].Connected then table.remove(s.connections,i) end
+        end
+    end
     function H.connect(signal,fn)
         local connection=signal:Connect(fn)
         table.insert(s.connections,connection)
