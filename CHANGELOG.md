@@ -84,3 +84,6 @@
 
 ### 2.8.24
 - Recognize alternate public PlaceIds for all three seas. Print detected place and sea on startup. For unrecognized places initialize passive fruit scan/ESP without automated movement or purchases. Public server behavior not live tested; ESP can only show replicated objects.
+
+### 2.8.25
+- Repair stale Fruit ESP markers; recognize additional explicit fruit attributes, permit handle-less models with known fruit identity. Isolate registration errors during scans. Show active marker count, scan age and error count. Replace non-replicated PrivateServerId startup diagnostic with StreamingEnabled. Rebuild distribution from source modules. No live game validation; ESP is limited to replicated instances.
