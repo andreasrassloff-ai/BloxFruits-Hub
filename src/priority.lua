@@ -19,12 +19,27 @@ return function(H)
         if s.mode~="Level" then s.boss.selected=nil; s.boss.retryAt=0 end
         H.updatePriority()
     end
-    function H.shutdown()
+    function H.shutdown(reason)
         if not s.running then return end
-        s.running=false; s.epoch+=1; H.stop(); H.restoreClip(); H.restoreSeat()
-        for _,conn in ipairs(s.connections) do conn:Disconnect() end
+        warn("[Hub STOP]",reason or "Unspecified","Runtime:",math.floor(os.clock()-(s.startedAt or os.clock())),"Priority:",s.priority)
+        s.running=false; s.epoch+=1
+        pcall(H.stop); pcall(H.restoreClip); pcall(H.restoreSeat)
+        for _,conn in ipairs(s.connections) do pcall(function() conn:Disconnect() end) end
+        table.clear(s.connections)
     end
     function H.startLoops()
+        s.startedAt=s.startedAt or os.clock()
+        task.spawn(function()
+            while s.running do
+                task.wait(60)
+                if not s.running then break end
+                local ok,err=pcall(function()
+                    H.pruneConnections()
+                    print("[Hub heartbeat] Runtime:",H.fmt(os.clock()-s.startedAt),"Mode:",s.mode,"Priority:",s.priority,"Worker:",s.workerJob or "Ready","Step age:",math.floor(os.clock()-(s.workerLastStep or os.clock())),"Connections:",#s.connections)
+                end)
+                if not ok then warn("[Hub heartbeat]",err) end
+            end
+        end)
         task.spawn(function()
             while s.running do
                 local ok,e=pcall(function() H.factoryWatch(); H.updatePriority() end)
