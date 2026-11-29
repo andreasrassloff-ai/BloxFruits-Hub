@@ -1,6 +1,6 @@
 return function(H)
     H.config = {
-        sea=({[2753915549]=1,[4442272183]=2,[7449423635]=3})[game.PlaceId] or 0, speed=120, speeds={60,80,120,180,240,320},
+        sea=({[2753915549]=1,[85211729168715]=1,[4442272183]=2,[79091703265657]=2,[7449423635]=3,[100117331123089]=3})[game.PlaceId] or 0, speed=120, speeds={60,80,120,180,240,320},
         factory=true, collect=true, autoStore=true, dropFull=true, gacha=false, noClip=false, esp=true,
         alerts=true, highValue=true, fullMap=true, weapon="Electric Claw",
         bossRetreatHP=0.40, bossResumeHP=0.95, bossRetreatDistance=180,
