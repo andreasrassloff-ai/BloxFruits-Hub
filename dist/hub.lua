@@ -297,6 +297,30 @@ return function(H)
         local r=f and f:FindFirstChild("CommF_")
         return r and r:IsA("RemoteFunction") and r or nil
     end
+    -- Bound wait time for quest/entrance requests. Never resend the same
+    -- command while its original request is still awaiting a response.
+    local pendingRequests={}
+    function H.questRequest(remote,command,...)
+        if not remote then return false,"Remote unavailable" end
+        if pendingRequests[command] then return false,"Previous request still pending: "..command end
+        local args=table.pack(...)
+        local call={done=false}
+        pendingRequests[command]=call
+        task.spawn(function()
+            call.result=table.pack(pcall(function()
+                return remote:InvokeServer(command,table.unpack(args,1,args.n))
+            end))
+            call.done=true
+            if pendingRequests[command]==call then pendingRequests[command]=nil end
+        end)
+        local deadline=os.clock()+12
+        while s.running and not call.done and os.clock()<deadline do task.wait(0.2) end
+        if not call.done then
+            H.log("Request waiting too long: "..command)
+            return false,"Request timed out: "..command
+        end
+        return table.unpack(call.result,1,call.result.n)
+    end
     function H.inventory()
         local out={}
         local function scan(o)
@@ -435,6 +459,10 @@ return function(H)
         pose.r.CFrame=CFrame.lookAt(p,p-Vector3.new(0,1,0),pose.heading or Vector3.new(0,0,-1))
     end
     function H.startMovement()
+        local input=game:GetService("UserInputService")
+        s.windowFocused=true
+        H.connect(input.WindowFocused,function() s.windowFocused=true end)
+        H.connect(input.WindowFocusReleased,function() s.windowFocused=false end)
         H.connect(H.run.PreSimulation,H.ensureUnseated)
         H.connect(H.player.CharacterRemoving,H.restoreSeat)
         H.connect(H.run.PreSimulation,holdBossPose)
@@ -465,7 +493,7 @@ return function(H)
                     if not remote then return false end
                     local entrance=goingInside and Vector3.new(61163,11,1819) or Vector3.new(3864,6,-1926)
                     H.status("movement",goingInside and "Entering Underwater City" or "Leaving Underwater City")
-                    local ok=pcall(function() remote:InvokeServer("requestEntrance",entrance) end)
+                    local ok=H.questRequest(remote,"requestEntrance",entrance)
                     if not ok then return false end
                     for _=1,24 do
                         if not H.active(v) then return false end
@@ -491,7 +519,7 @@ return function(H)
                 if not remote then return false end
                 local entrance=goingInside and Vector3.new(923,127,32853) or Vector3.new(-6509,89,-133)
                 H.status("movement",goingInside and "Entering Cursed Ship" or "Leaving Cursed Ship")
-                local ok=pcall(function() remote:InvokeServer("requestEntrance",entrance) end)
+                local ok=H.questRequest(remote,"requestEntrance",entrance)
                 if not ok then return false end
                 for _=1,24 do
                     if not H.active(v) then return false end
@@ -534,16 +562,13 @@ return function(H)
     end
     -- Attempt a normal M1 input through available client input methods.
     local function clickM1(tool,root,method)
-        if method=="MouseClick" then
-            if type(mouse1click)~="function" then return false,"mouse1click unavailable" end
-            return pcall(mouse1click)
-        end
         if method=="Tool" then
             return pcall(function()
                 tool:Activate()
                 task.delay(0.07,function() if tool.Parent then pcall(function() tool:Deactivate() end) end end)
             end)
         end
+        if s.windowFocused==false then return false,"Roblox window unfocused" end
         local camera=H.world.CurrentCamera
         if not camera then return false,"No camera" end
         local p,onScreen=camera:WorldToViewportPoint(root.Position)
@@ -563,7 +588,7 @@ return function(H)
             end)
         end)
     end
-    local methods=type(mouse1click)=="function" and {"MouseClick","VirtualInputManager","VirtualUser","Tool"} or {"VirtualInputManager","VirtualUser","Tool"}
+    local methods={"Tool","VirtualInputManager","VirtualUser"}
     local function equippedWeapon()
         local ch,_,h=H.char()
         if not ch or not h then return end
@@ -638,7 +663,9 @@ return function(H)
                 if not tool then
                     H.status(statusKey,"Hover active | Weapon missing: "..c.weapon)
                 else
-                    if now-a.lastDamage>3 and now-a.lastSwitch>3 then
+                    if s.windowFocused==false then
+                        a.method=1
+                    elseif now-a.lastDamage>3 and now-a.lastSwitch>3 then
                         a.method=a.method%#methods+1
                         a.lastSwitch=now
                     end
@@ -648,7 +675,7 @@ return function(H)
                     H.status(statusKey,"M1: "..tool.Name.." | "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
                     if not ok then
                         warn("[Combat M1]",mode,method,err)
-                        a.method=a.method%#methods+1
+                        a.method=s.windowFocused==false and 1 or a.method%#methods+1
                         a.lastSwitch=now
                     end
                 end
@@ -1544,7 +1571,7 @@ return function(H)
         local remote=H.remote()
         if not remote then H.status("boss","Quest remote unavailable"); return false end
         H.status("boss","Accepting: "..info.name)
-        local ok,result=pcall(function() return remote:InvokeServer("StartQuest",info.quest,info.questIndex or 3) end)
+        local ok,result=H.questRequest(remote,"StartQuest",info.quest,info.questIndex or 3)
         print("[Quest response]",ok,result)
         if not ok then return false end
         for _=1,20 do
@@ -1603,6 +1630,7 @@ return function(H)
                 local best=selectQuest(scanAlive())
                 if best and best~=info and best.level>info.level then H.status("boss","Higher quest unlocked: "..best.name); return end
             end
+            if not r.Parent or not h.Parent then return end
             b.lastEnemyPos=r.Position
             if H.bossSafetyNeeded() then H.updatePriority(); return end
             if not o:IsDescendantOf(H.world) or not match(info) or os.clock()-start>180 then return end
@@ -1642,7 +1670,7 @@ return function(H)
             local remote=H.remote()
             if not remote then H.status("boss","Quest remote unavailable"); b.retryAt=os.clock()+2; return end
             H.status("boss","Switching: "..current.name.." -> "..info.name)
-            local ok,err=pcall(function() remote:InvokeServer("AbandonQuest") end)
+            local ok,err=H.questRequest(remote,"AbandonQuest")
             if not ok then warn("[Boss switch]",err); b.retryAt=os.clock()+3; return end
             for _=1,12 do
                 if not H.active(v) then return end
@@ -2173,15 +2201,30 @@ return function(H)
                 task.wait(1)
             end
         end)
+        s.workerLastStep=os.clock()
         local jobs={BossSafety=H.bossSafetyStep,FactorySafety=H.factorySafetyStep,Factory=H.factoryStep,Store=H.storeStep,Fruit=H.collectStep,Gacha=H.gachaStep,Level=H.levelStep,Chest=H.chestStep,Explore=H.exploreStep}
         task.spawn(function()
             while s.running do
                 local ok,e=pcall(function()
                     H.updatePriority()
                     local job=jobs[s.priority]
+                    s.workerLastStep=os.clock()
+                    s.workerJob=s.priority
                     if job then job(s.epoch) end
+                    s.workerLastStep=os.clock()
+                    s.workerJob=nil
                 end)
-                if not ok then warn("[Hub 2.8]",e); H.status("movement","Error; see F9"); task.wait(1) end
+                if not ok then
+                    s.workerError=tostring(e)
+                    s.workerLastStep=os.clock()
+                    s.workerJob=nil
+                    warn("[Hub 2.8]",e)
+                    pcall(H.releaseBossPose)
+                    if not s.boss.retreating then s.boss.engaged=nil; s.boss.attackState=nil end
+                    if not s.factory.retreating then s.factory.engaged=false; s.factory.attackState=nil end
+                    H.status("movement","Error; retrying; see F9")
+                    task.wait(1)
+                end
                 task.wait(0.25)
             end
         end)
@@ -2217,7 +2260,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.26",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.27",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -2287,7 +2330,7 @@ return function(H)
             U.hoverHeight.Text="Farm hover: "..c.bossHoverHeight.." studs"
         end)
         line("boss","Quest farm inactive",nil,35); line("bossScan","Alive: scanning",nil,60); line("fallback","Quest: standby",nil,35); line("bossHP","Boss HP: --"); line("attackMode","M1: idle",nil,35); line("hover","Hover: idle",nil,35); line("playerHP","Player HP: --"); line("bossSafety","Combat safety: enabled",green,35)
-        heading("STATISTICS",purple); line("movement","Inactive"); line("stats",""); line("route",""); line("memory","")
+        heading("STATISTICS",purple); line("movement","Inactive"); line("worker","Worker: starting",nil,35); line("stats",""); line("route",""); line("memory","")
     end
     local function listRow(text,i)
         local l=label(U.list,text,UDim2.new(1,-8,0,58),UDim2.fromOffset(0,0),white)
@@ -2310,6 +2353,8 @@ return function(H)
         U.fruitWeapon.Text=activeFruit and ("Fruit ability: "..activeFruit.Name..(mastery and mastery:IsA("ValueBase") and (" | Mastery: "..tostring(mastery.Value)) or "")) or "Fruit ability: not detected"
         local connected=H.world.DistributedGameTime
         U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
+        local age=math.floor(now-(s.workerLastStep or now))
+        U.worker.Text="Worker: "..(s.workerJob or "Ready").." | Step: "..age.."s | Window: "..(s.windowFocused==false and "background" or "active")
         U.priority.Text="Priority: "..(c.sea==3 and s.priority=="Factory" and "Castle Raid" or s.priority)
         local level=H.data("Level")
         U.farmLevel.Text="Your level: "..tostring(level or "Waiting for level")
@@ -2365,7 +2410,7 @@ end)()(H)
 ;(function()
 return function(H)
     H.buildUI()
-    print("[Hub 2.8.26] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled)
+    print("[Hub 2.8.27] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled)
     if H.config.sea==0 then
         H.status("movement","Unknown PlaceId: "..tostring(game.PlaceId).." | ESP only")
         H.startFruit()
@@ -2382,6 +2427,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Blox Fruits Hub V2.8.26","Equipped Fruit M1 mastery farming")
+    H.notify("Blox Fruits Hub V2.8.27","Tool M1 and farm recovery diagnostics")
 end
 end)()(H)
