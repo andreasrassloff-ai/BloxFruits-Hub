@@ -1,9 +1,9 @@
 return function(H)
-    if game.PlaceId~=H.config.placeId and game.PlaceId~=H.config.thirdPlaceId then warn("[Hub 2.8] Second or Third Sea required"); return end
     H.buildUI()
+    if H.config.sea==0 then H.status("movement","Unknown place: automation not started"); return end
     H.startMovement()
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Sea "..H.config.sea.." Hub V2.8.22","Sea detection and Castle Raid")
+    H.notify("Blox Fruits Hub V2.8.23","Automatic First / Second / Third Sea detection")
 end
