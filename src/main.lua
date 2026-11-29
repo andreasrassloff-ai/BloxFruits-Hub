@@ -1,6 +1,6 @@
 return function(H)
     H.buildUI()
-    print("[Hub 2.8.24] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Private server:",game.PrivateServerId~="")
+    print("[Hub 2.8.25] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled)
     if H.config.sea==0 then
         H.status("movement","Unknown PlaceId: "..tostring(game.PlaceId).." | ESP only")
         H.startFruit()
@@ -17,5 +17,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Blox Fruits Hub V2.8.24","Automatic First / Second / Third Sea detection")
+    H.notify("Blox Fruits Hub V2.8.25","Fruit ESP diagnostics and marker repair")
 end
