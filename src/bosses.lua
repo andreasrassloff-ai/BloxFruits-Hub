@@ -195,7 +195,7 @@ return function(H)
         local remote=H.remote()
         if not remote then H.status("boss","Quest remote unavailable"); return false end
         H.status("boss","Accepting: "..info.name)
-        local ok,result=pcall(function() return remote:InvokeServer("StartQuest",info.quest,info.questIndex or 3) end)
+        local ok,result=H.questRequest(remote,"StartQuest",info.quest,info.questIndex or 3)
         print("[Quest response]",ok,result)
         if not ok then return false end
         for _=1,20 do
@@ -254,6 +254,7 @@ return function(H)
                 local best=selectQuest(scanAlive())
                 if best and best~=info and best.level>info.level then H.status("boss","Higher quest unlocked: "..best.name); return end
             end
+            if not r.Parent or not h.Parent then return end
             b.lastEnemyPos=r.Position
             if H.bossSafetyNeeded() then H.updatePriority(); return end
             if not o:IsDescendantOf(H.world) or not match(info) or os.clock()-start>180 then return end
@@ -293,7 +294,7 @@ return function(H)
             local remote=H.remote()
             if not remote then H.status("boss","Quest remote unavailable"); b.retryAt=os.clock()+2; return end
             H.status("boss","Switching: "..current.name.." -> "..info.name)
-            local ok,err=pcall(function() remote:InvokeServer("AbandonQuest") end)
+            local ok,err=H.questRequest(remote,"AbandonQuest")
             if not ok then warn("[Boss switch]",err); b.retryAt=os.clock()+3; return end
             for _=1,12 do
                 if not H.active(v) then return end
