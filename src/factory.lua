@@ -3,7 +3,7 @@ return function(H)
     local f=s.factory
     function H.startFactory(source,open)
         local now=os.clock()
-        if not c.factory or f.active or now-f.lastTrigger<360 then return end
+        if (c.sea~=2 and c.sea~=3) or not c.factory or f.active or now-f.lastTrigger<360 then return end
         f.active=true; f.lastTrigger=now; f.opens=now+(open and 0 or (c.sea==3 and 20 or 30)); f.deadline=f.opens+300
         f.seen=false; f.missing=nil; f.lastHum=nil; f.attackState=nil; f.retreating=false; f.engaged=false; f.corePos=nil
         H.notify(c.sea==3 and "Castle Raid" or "Factory raid",source)
@@ -30,6 +30,7 @@ return function(H)
         elseif n:find("factory",1,true) and (n:find("destroyed",1,true) or n:find("malfunctioned",1,true) or n:find("failed",1,true)) then H.endFactory("Raid ended",true) end
     end
     function H.startFactoryListeners()
+        if c.sea~=2 and c.sea~=3 then return end
         pcall(function() H.connect(H.chat.MessageReceived,function(m) if m.TextSource==nil then inspect(m.Text) end end) end)
         local watched=setmetatable({},{__mode="k"})
         local function watch(o)
