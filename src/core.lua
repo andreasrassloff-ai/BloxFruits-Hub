@@ -148,6 +148,30 @@ return function(H)
         local r=f and f:FindFirstChild("CommF_")
         return r and r:IsA("RemoteFunction") and r or nil
     end
+    -- Bound wait time for quest/entrance requests. Never resend the same
+    -- command while its original request is still awaiting a response.
+    local pendingRequests={}
+    function H.questRequest(remote,command,...)
+        if not remote then return false,"Remote unavailable" end
+        if pendingRequests[command] then return false,"Previous request still pending: "..command end
+        local args=table.pack(...)
+        local call={done=false}
+        pendingRequests[command]=call
+        task.spawn(function()
+            call.result=table.pack(pcall(function()
+                return remote:InvokeServer(command,table.unpack(args,1,args.n))
+            end))
+            call.done=true
+            if pendingRequests[command]==call then pendingRequests[command]=nil end
+        end)
+        local deadline=os.clock()+12
+        while s.running and not call.done and os.clock()<deadline do task.wait(0.2) end
+        if not call.done then
+            H.log("Request waiting too long: "..command)
+            return false,"Request timed out: "..command
+        end
+        return table.unpack(call.result,1,call.result.n)
+    end
     function H.inventory()
         local out={}
         local function scan(o)
