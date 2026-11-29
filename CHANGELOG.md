@@ -87,3 +87,6 @@
 
 ### 2.8.25
 - Repair stale Fruit ESP markers; recognize additional explicit fruit attributes, permit handle-less models with known fruit identity. Isolate registration errors during scans. Show active marker count, scan age and error count. Replace non-replicated PrivateServerId startup diagnostic with StreamingEnabled. Rebuild distribution from source modules. No live game validation; ESP is limited to replicated instances.
+
+### 2.8.26
+- Add Equipped Fruit weapon option; resolve the active fruit combat Tool from character/backpack, distinguish physical fruit items and avoid activating ambiguous inventory fruit tools. Use existing M1 input methods for mastery farming and display detected fruit/mastery. Keep previous default weapon. No skill-key casting or live validation; mastery depends on damage and kill credit in game.
