@@ -200,14 +200,10 @@ return function(H)
     local function equippedWeapon()
         local ch,_,h=H.char()
         if not ch or not h then return end
-        local tool=ch:FindFirstChild(c.weapon)
-        if tool and tool:IsA("Tool") then return tool end
-        local bag=H.player:FindFirstChild("Backpack")
-        tool=bag and bag:FindFirstChild(c.weapon)
-        if tool and tool:IsA("Tool") then
-            h:EquipTool(tool)
-            if tool.Parent==ch then return tool end
-        end
+        local tool=H.resolveCombatTool()
+        if not tool then return end
+        if tool.Parent~=ch then h:EquipTool(tool) end
+        if tool.Parent==ch and H.isCombatTool(tool) then return tool end
     end
     local function bossAttack(obj,root,v)
         local mode=s.priority
@@ -218,8 +214,8 @@ return function(H)
         local enemyHum=obj:FindFirstChildOfClass("Humanoid")
         if not r or not h or not enemyHum then return false end
         local a=state.attackState
-        if not a or a.obj~=obj then
-            a={obj=obj,method=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0,nextDiagnostic=0,clicks=0}
+        if not a or a.obj~=obj or a.weapon~=c.weapon then
+            a={obj=obj,weapon=c.weapon,method=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0,nextDiagnostic=0,clicks=0}
             state.attackState=a
             H.log(mode.." hover engaged: "..obj.Name)
         end
@@ -282,7 +278,7 @@ return function(H)
                     local method=methods[a.method]
                     local ok,err=clickM1(tool,root,method)
                     if ok then a.clicks+=1 end
-                    H.status(statusKey,"M1: "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
+                    H.status(statusKey,"M1: "..tool.Name.." | "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
                     if not ok then
                         warn("[Combat M1]",mode,method,err)
                         a.method=a.method%#methods+1
@@ -301,12 +297,7 @@ return function(H)
         if s.priority=="Level" or s.priority=="Factory" then return bossAttack(obj,root,v) end
         local ch,r,h=H.char()
         if not r or not h or h.Health<=0 then return false end
-        local tool=ch:FindFirstChild(c.weapon)
-        if not tool then
-            local b=H.player:FindFirstChild("Backpack")
-            tool=b and b:FindFirstChild(c.weapon)
-            if tool and tool:IsA("Tool") then h:EquipTool(tool) end
-        end
+        local tool=equippedWeapon()
         if not tool or not tool:IsA("Tool") then H.status("movement","Weapon missing: "..c.weapon); return false end
         local p=root.Position
         if (r.Position-p).Magnitude>7 then return H.fly(p+Vector3.new(0,0,4),v,obj) end
