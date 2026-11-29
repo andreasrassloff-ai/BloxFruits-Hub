@@ -1,6 +1,6 @@
 return function(H)
     H.config = {
-        placeId=4442272183, thirdPlaceId=7449423635, sea=game.PlaceId==7449423635 and 3 or 2, speed=120, speeds={60,80,120,180,240,320},
+        sea=({[2753915549]=1,[4442272183]=2,[7449423635]=3})[game.PlaceId] or 0, speed=120, speeds={60,80,120,180,240,320},
         factory=true, collect=true, autoStore=true, dropFull=true, gacha=false, noClip=false, esp=true,
         alerts=true, highValue=true, fullMap=true, weapon="Electric Claw",
         bossRetreatHP=0.40, bossResumeHP=0.95, bossRetreatDistance=180,
@@ -89,6 +89,47 @@ return function(H)
             {name="Pirate Millionaire",level=1500,quest="PiratePortQuest",questIndex=1,mob=true,giver=Vector3.new(-290,44,5580),spawn=Vector3.new(-436,190,5551)}
         }
         c.bosses={}
+    end
+    if H.config.sea==1 then
+        local c=H.config
+        c.factory=false
+        c.cafePos=Vector3.new(-1441,62,4)
+        c.fallbackMobs={
+            {name="Galley Captain",level=650,quest="FountainQuest",questIndex=2,mob=true,giver=Vector3.new(5258,39,4050),spawn=Vector3.new(5678,93,4967)},
+            {name="Galley Pirate",level=625,quest="FountainQuest",questIndex=1,mob=true,giver=Vector3.new(5258,39,4050),spawn=Vector3.new(5557,152,3999)},
+            {name="Royal Soldier",level=550,quest="SkyExp2Quest",questIndex=2,mob=true,giver=Vector3.new(-7903,5636,-1411),spawn=Vector3.new(-7760,5680,-1885)},
+            {name="Royal Squad",level=525,quest="SkyExp2Quest",questIndex=1,mob=true,giver=Vector3.new(-7903,5636,-1411),spawn=Vector3.new(-7654,5637,-1408)},
+            {name="Shanda",level=475,quest="SkyExp1Quest",questIndex=2,mob=true,giver=Vector3.new(-7863,5546,-378),spawn=Vector3.new(-7685,5601,-441)},
+            {name="God's Guard",level=450,quest="SkyExp1Quest",questIndex=1,mob=true,giver=Vector3.new(-4722,845,-1954),spawn=Vector3.new(-4628,867,-1931)},
+            {name="Fishman Commando",level=400,quest="FishmanQuest",questIndex=2,mob=true,giver=Vector3.new(61123,18,1569),spawn=Vector3.new(61738,64,1434)},
+            {name="Fishman Warrior",level=375,quest="FishmanQuest",questIndex=1,mob=true,giver=Vector3.new(61123,18,1569),spawn=Vector3.new(60844,98,1298)},
+            {name="Military Spy",level=325,quest="MagmaQuest",questIndex=2,mob=true,giver=Vector3.new(-5316,12,8517),spawn=Vector3.new(-5787,76,8652)},
+            {name="Military Soldier",level=300,quest="MagmaQuest",questIndex=1,mob=true,giver=Vector3.new(-5316,12,8517),spawn=Vector3.new(-5369,61,8556)},
+            {name="Gladiator",level=275,quest="ColosseumQuest",questIndex=2,mob=true,giver=Vector3.new(-1578,7,-2984),spawn=Vector3.new(-1521,81,-3066)},
+            {name="Toga Warrior",level=250,quest="ColosseumQuest",questIndex=1,mob=true,giver=Vector3.new(-1578,7,-2984),spawn=Vector3.new(-1873,49,-2914)},
+            {name="Dangerous Prisoner",level=210,quest="PrisonerQuest",questIndex=2,mob=true,giver=Vector3.new(5311,0,475),spawn=Vector3.new(5100,0,1056)},
+            {name="Prisoner",level=190,quest="PrisonerQuest",questIndex=1,mob=true,giver=Vector3.new(5311,0,475),spawn=Vector3.new(4937,0,650)},
+            {name="Dark Master",level=175,quest="SkyQuest",questIndex=2,mob=true,giver=Vector3.new(-4842,718,-2623),spawn=Vector3.new(-5148,439,-2333)},
+            {name="Sky Bandit",level=150,quest="SkyQuest",questIndex=1,mob=true,giver=Vector3.new(-4842,718,-2623),spawn=Vector3.new(-4956,365,-2908)},
+            {name="Chief Petty Officer",level=120,quest="MarineQuest2",questIndex=1,mob=true,giver=Vector3.new(-5035,29,4324),spawn=Vector3.new(-4931,66,4122)},
+            {name="Snowman",level=100,quest="SnowQuest",questIndex=2,mob=true,giver=Vector3.new(1387,87,-1298),spawn=Vector3.new(1219,138,-1488)},
+            {name="Snow Bandit",level=90,quest="SnowQuest",questIndex=1,mob=true,giver=Vector3.new(1387,87,-1298),spawn=Vector3.new(1356,106,-1328)},
+            {name="Desert Officer",level=75,quest="DesertQuest",questIndex=2,mob=true,giver=Vector3.new(897,6,4390),spawn=Vector3.new(1547,14,4382)},
+            {name="Desert Bandit",level=60,quest="DesertQuest",questIndex=1,mob=true,giver=Vector3.new(897,6,4390),spawn=Vector3.new(985,16,4418)},
+            {name="Brute",level=40,quest="BuggyQuest1",questIndex=2,mob=true,giver=Vector3.new(-1140,5,3827),spawn=Vector3.new(-1388,25,4101)},
+            {name="Pirate",level=30,quest="BuggyQuest1",questIndex=1,mob=true,giver=Vector3.new(-1140,5,3827),spawn=Vector3.new(-1201,41,3858)},
+            {name="Gorilla",level=15,quest="JungleQuest",questIndex=2,mob=true,giver=Vector3.new(-1602,37,153),spawn=Vector3.new(-1143,40,-515)},
+            {name="Monkey",level=10,quest="JungleQuest",questIndex=1,mob=true,giver=Vector3.new(-1602,37,153),spawn=Vector3.new(-1448,51,64)},
+            {name="Bandit",level=1,quest="BanditQuest1",questIndex=1,mob=true,giver=Vector3.new(1061,16,1548),spawn=Vector3.new(1039,41,1577)}
+        }
+        c.bosses={}
+    elseif H.config.sea==0 then
+        H.config.factory=false
+        H.config.gacha=false
+        H.config.collect=false
+        H.config.autoStore=false
+        H.config.fallbackMobs={}
+        H.config.bosses={}
     end
     H.state={running=true,mode="None",priority="None",epoch=0,history={},connections={},
         fruits={},fruitRetries={},fruitSeen={},chests={},memory={},retries={},markers={},collisions={},
