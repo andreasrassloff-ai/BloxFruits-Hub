@@ -4,7 +4,7 @@ local H = {}
 ;(function()
 return function(H)
     H.config = {
-        placeId=4442272183, thirdPlaceId=7449423635, sea=game.PlaceId==7449423635 and 3 or 2, speed=120, speeds={60,80,120,180,240,320},
+        sea=({[2753915549]=1,[4442272183]=2,[7449423635]=3})[game.PlaceId] or 0, speed=120, speeds={60,80,120,180,240,320},
         factory=true, collect=true, autoStore=true, dropFull=true, gacha=false, noClip=false, esp=true,
         alerts=true, highValue=true, fullMap=true, weapon="Electric Claw",
         bossRetreatHP=0.40, bossResumeHP=0.95, bossRetreatDistance=180,
@@ -93,6 +93,47 @@ return function(H)
             {name="Pirate Millionaire",level=1500,quest="PiratePortQuest",questIndex=1,mob=true,giver=Vector3.new(-290,44,5580),spawn=Vector3.new(-436,190,5551)}
         }
         c.bosses={}
+    end
+    if H.config.sea==1 then
+        local c=H.config
+        c.factory=false
+        c.cafePos=Vector3.new(-1441,62,4)
+        c.fallbackMobs={
+            {name="Galley Captain",level=650,quest="FountainQuest",questIndex=2,mob=true,giver=Vector3.new(5258,39,4050),spawn=Vector3.new(5678,93,4967)},
+            {name="Galley Pirate",level=625,quest="FountainQuest",questIndex=1,mob=true,giver=Vector3.new(5258,39,4050),spawn=Vector3.new(5557,152,3999)},
+            {name="Royal Soldier",level=550,quest="SkyExp2Quest",questIndex=2,mob=true,giver=Vector3.new(-7903,5636,-1411),spawn=Vector3.new(-7760,5680,-1885)},
+            {name="Royal Squad",level=525,quest="SkyExp2Quest",questIndex=1,mob=true,giver=Vector3.new(-7903,5636,-1411),spawn=Vector3.new(-7654,5637,-1408)},
+            {name="Shanda",level=475,quest="SkyExp1Quest",questIndex=2,mob=true,giver=Vector3.new(-7863,5546,-378),spawn=Vector3.new(-7685,5601,-441)},
+            {name="God's Guard",level=450,quest="SkyExp1Quest",questIndex=1,mob=true,giver=Vector3.new(-4722,845,-1954),spawn=Vector3.new(-4628,867,-1931)},
+            {name="Fishman Commando",level=400,quest="FishmanQuest",questIndex=2,mob=true,giver=Vector3.new(61123,18,1569),spawn=Vector3.new(61738,64,1434)},
+            {name="Fishman Warrior",level=375,quest="FishmanQuest",questIndex=1,mob=true,giver=Vector3.new(61123,18,1569),spawn=Vector3.new(60844,98,1298)},
+            {name="Military Spy",level=325,quest="MagmaQuest",questIndex=2,mob=true,giver=Vector3.new(-5316,12,8517),spawn=Vector3.new(-5787,76,8652)},
+            {name="Military Soldier",level=300,quest="MagmaQuest",questIndex=1,mob=true,giver=Vector3.new(-5316,12,8517),spawn=Vector3.new(-5369,61,8556)},
+            {name="Gladiator",level=275,quest="ColosseumQuest",questIndex=2,mob=true,giver=Vector3.new(-1578,7,-2984),spawn=Vector3.new(-1521,81,-3066)},
+            {name="Toga Warrior",level=250,quest="ColosseumQuest",questIndex=1,mob=true,giver=Vector3.new(-1578,7,-2984),spawn=Vector3.new(-1873,49,-2914)},
+            {name="Dangerous Prisoner",level=210,quest="PrisonerQuest",questIndex=2,mob=true,giver=Vector3.new(5311,0,475),spawn=Vector3.new(5100,0,1056)},
+            {name="Prisoner",level=190,quest="PrisonerQuest",questIndex=1,mob=true,giver=Vector3.new(5311,0,475),spawn=Vector3.new(4937,0,650)},
+            {name="Dark Master",level=175,quest="SkyQuest",questIndex=2,mob=true,giver=Vector3.new(-4842,718,-2623),spawn=Vector3.new(-5148,439,-2333)},
+            {name="Sky Bandit",level=150,quest="SkyQuest",questIndex=1,mob=true,giver=Vector3.new(-4842,718,-2623),spawn=Vector3.new(-4956,365,-2908)},
+            {name="Chief Petty Officer",level=120,quest="MarineQuest2",questIndex=1,mob=true,giver=Vector3.new(-5035,29,4324),spawn=Vector3.new(-4931,66,4122)},
+            {name="Snowman",level=100,quest="SnowQuest",questIndex=2,mob=true,giver=Vector3.new(1387,87,-1298),spawn=Vector3.new(1219,138,-1488)},
+            {name="Snow Bandit",level=90,quest="SnowQuest",questIndex=1,mob=true,giver=Vector3.new(1387,87,-1298),spawn=Vector3.new(1356,106,-1328)},
+            {name="Desert Officer",level=75,quest="DesertQuest",questIndex=2,mob=true,giver=Vector3.new(897,6,4390),spawn=Vector3.new(1547,14,4382)},
+            {name="Desert Bandit",level=60,quest="DesertQuest",questIndex=1,mob=true,giver=Vector3.new(897,6,4390),spawn=Vector3.new(985,16,4418)},
+            {name="Brute",level=40,quest="BuggyQuest1",questIndex=2,mob=true,giver=Vector3.new(-1140,5,3827),spawn=Vector3.new(-1388,25,4101)},
+            {name="Pirate",level=30,quest="BuggyQuest1",questIndex=1,mob=true,giver=Vector3.new(-1140,5,3827),spawn=Vector3.new(-1201,41,3858)},
+            {name="Gorilla",level=15,quest="JungleQuest",questIndex=2,mob=true,giver=Vector3.new(-1602,37,153),spawn=Vector3.new(-1143,40,-515)},
+            {name="Monkey",level=10,quest="JungleQuest",questIndex=1,mob=true,giver=Vector3.new(-1602,37,153),spawn=Vector3.new(-1448,51,64)},
+            {name="Bandit",level=1,quest="BanditQuest1",questIndex=1,mob=true,giver=Vector3.new(1061,16,1548),spawn=Vector3.new(1039,41,1577)}
+        }
+        c.bosses={}
+    elseif H.config.sea==0 then
+        H.config.factory=false
+        H.config.gacha=false
+        H.config.collect=false
+        H.config.autoStore=false
+        H.config.fallbackMobs={}
+        H.config.bosses={}
     end
     H.state={running=true,mode="None",priority="None",epoch=0,history={},connections={},
         fruits={},fruitRetries={},fruitSeen={},chests={},memory={},retries={},markers={},collisions={},
@@ -411,6 +452,32 @@ return function(H)
         H.connect(H.player.CharacterRemoving,H.restoreClip)
     end
     function H.fly(target,v,obj)
+        if c.sea==1 and H.active(v) then
+            local _,root=H.char()
+            if root then
+                local inside=root.Position.X>50000
+                local goingInside=target.X>50000
+                if inside~=goingInside then
+                    local now=os.clock()
+                    if s.lastEntrance and now-s.lastEntrance<8 then return false end
+                    s.lastEntrance=now
+                    local remote=H.remote()
+                    if not remote then return false end
+                    local entrance=goingInside and Vector3.new(61163,11,1819) or Vector3.new(3864,6,-1926)
+                    H.status("movement",goingInside and "Entering Underwater City" or "Leaving Underwater City")
+                    local ok=pcall(function() remote:InvokeServer("requestEntrance",entrance) end)
+                    if not ok then return false end
+                    for _=1,24 do
+                        if not H.active(v) then return false end
+                        local _,r=H.char()
+                        if r and (r.Position.X>50000)==goingInside then break end
+                        task.wait(0.25)
+                    end
+                    local _,r=H.char()
+                    if not r or (r.Position.X>50000)~=goingInside then return false end
+                end
+            end
+        end
         -- Cursed Ship is a separate streamed area. Use its regular entrance when crossing regions.
         local _,currentRoot=H.char()
         if c.sea==2 and currentRoot and H.active(v) then
@@ -1019,7 +1086,7 @@ return function(H)
             local key=string.format("%d:%d:%d",math.floor(p.X/10),math.floor(p.Y/10),math.floor(p.Z/10))
             if not used[key] then used[key]=true; table.insert(s.route,p) end
         end
-        local areas=c.sea==3 and c.fallbackMobs or c.bosses
+        local areas=c.sea==2 and c.bosses or c.fallbackMobs
         for _,b in ipairs(areas) do
             for _,p in ipairs({b.giver,b.spawn}) do
                 for x=-2,2 do for z=-2,2 do add(Vector3.new(p.X+x*650,math.max(150,p.Y+35),p.Z+z*650)) end end
@@ -1059,7 +1126,7 @@ return function(H)
     local f=s.factory
     function H.startFactory(source,open)
         local now=os.clock()
-        if not c.factory or f.active or now-f.lastTrigger<360 then return end
+        if (c.sea~=2 and c.sea~=3) or not c.factory or f.active or now-f.lastTrigger<360 then return end
         f.active=true; f.lastTrigger=now; f.opens=now+(open and 0 or (c.sea==3 and 20 or 30)); f.deadline=f.opens+300
         f.seen=false; f.missing=nil; f.lastHum=nil; f.attackState=nil; f.retreating=false; f.engaged=false; f.corePos=nil
         H.notify(c.sea==3 and "Castle Raid" or "Factory raid",source)
@@ -1086,6 +1153,7 @@ return function(H)
         elseif n:find("factory",1,true) and (n:find("destroyed",1,true) or n:find("malfunctioned",1,true) or n:find("failed",1,true)) then H.endFactory("Raid ended",true) end
     end
     function H.startFactoryListeners()
+        if c.sea~=2 and c.sea~=3 then return end
         pcall(function() H.connect(H.chat.MessageReceived,function(m) if m.TextSource==nil then inspect(m.Text) end end) end)
         local watched=setmetatable({},{__mode="k"})
         local function watch(o)
@@ -1558,7 +1626,7 @@ return function(H)
     local function travel(v)
         local o,p=find()
         if not o then
-            H.status("gacha",c.sea==3 and "Flying to Mansion" or "Flying to cafe")
+            H.status("gacha",c.sea==3 and "Flying to Mansion" or c.sea==1 and "Flying to Jungle" or "Flying to cafe")
             if not H.fly(c.cafePos,v) then return false end
             for _=1,20 do
                 if not H.active(v) then return false end
@@ -2080,7 +2148,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,(c.sea==3 and "THIRD SEA HUB" or "SECOND SEA HUB").." | V2.8.22",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.23",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -2108,10 +2176,10 @@ return function(H)
         button(frame,"X",UDim2.fromOffset(28,26),UDim2.fromOffset(400,7),function() U.gui:Destroy() end)
         H.connect(U.gui.Destroying,H.shutdown)
         line("session","Connected: --"); line("server","Server age: unknown"); line("priority","Priority: None",green)
-        heading(c.sea==3 and "CASTLE RAID" or "FACTORY",red); setting("factory",c.sea==3 and "Auto Castle Raid" or "Auto Factory",function() if not c.factory then H.endFactory("Disabled",false) end end)
+        heading(c.sea==3 and "CASTLE RAID" or c.sea==2 and "FACTORY" or "SEA EVENTS",red); if c.sea==2 or c.sea==3 then setting("factory",c.sea==3 and "Auto Castle Raid" or "Auto Factory",function() if not c.factory then H.endFactory("Disabled",false) end end) end
         line("factoryTimer","Next Factory: Unknown",gold); line("factory","Waiting for announcement"); line("coreHP","Core HP: --")
         line("factoryAttack","Core M1: idle",nil,35); line("factoryHover","Core hover: idle",nil,35)
-        wide((c.sea==3 and "Confirm Castle Raid End" or "Confirm Factory End"),function() s.factory.lastEnd=os.clock() end)
+        if c.sea==2 or c.sea==3 then wide((c.sea==3 and "Confirm Castle Raid End" or "Confirm Factory End"),function() s.factory.lastEnd=os.clock() end) end
         heading("FRUITS",green); setting("collect","Auto Collect Fruit"); setting("autoStore","Auto Store Fruit"); setting("dropFull","Drop if Storage Full"); line("store","Store: idle",nil,35); line("storeStats","Stored: 0 | Dropped: 0"); line("collect","Waiting for fruit"); line("fruitCount","Detected: 0"); line("fruitTimer","Next Fruit: Unknown",gold)
         setting("alerts","Alerts"); setting("esp","Fruit ESP",function() for o in pairs(s.fruits) do if c.esp then H.marker(o) else H.removeMarker(o) end end end)
         wide("Confirm Fruit Spawn",function() s.lastFruit=os.clock(); s.fruitAlerted=false end)
@@ -2167,7 +2235,7 @@ return function(H)
         local _,_,hum=H.char()
         U.playerHP.Text=hum and string.format("Player HP: %.0f / %.0f",hum.Health,hum.MaxHealth) or "Player HP: --"
         U.bossSafety.Text=s.boss.retreating and "Emergency retreat / HP recovery" or ("Combat safety: "..math.floor(c.bossRetreatHP*100).."% retreat / "..math.floor(c.bossResumeHP*100).."% resume")
-        U.factoryTimer.Text=f.active and (now<f.opens and "Opens in: "..H.fmt(f.opens-now) or "Raid estimate: "..H.fmt(f.deadline-now)) or (f.lastEnd and (c.sea==3 and "Next Castle Raid ~ " or "Next Factory ~ ")..H.fmt(c.factoryInterval-(now-f.lastEnd)) or (c.sea==3 and "Next Castle Raid: Unknown" or "Next Factory: Unknown"))
+        U.factoryTimer.Text=(c.sea==1 or c.sea==0) and "Factory / Castle Raid unavailable here" or f.active and (now<f.opens and "Opens in: "..H.fmt(f.opens-now) or "Raid estimate: "..H.fmt(f.deadline-now)) or (f.lastEnd and (c.sea==3 and "Next Castle Raid ~ " or "Next Factory ~ ")..H.fmt(c.factoryInterval-(now-f.lastEnd)) or (c.sea==3 and "Next Castle Raid: Unknown" or "Next Factory: Unknown"))
         U.fruitTimer.Text=s.lastFruit and "Next Fruit ~ "..H.fmt(c.fruitInterval-(now-s.lastFruit)) or "Next Fruit: Unknown"
         if s.lastFruit and now-s.lastFruit>=c.fruitInterval and not s.fruitAlerted then s.fruitAlerted=true; H.notify("Fruit timer","Expected spawn window") end
         U.balance.Text="Beli: "..tostring(H.data("Beli") or "Unknown"); U.price.Text="Estimated price: "..tostring(H.price() or "Unknown")
@@ -2211,12 +2279,12 @@ end)()(H)
 -- main
 ;(function()
 return function(H)
-    if game.PlaceId~=H.config.placeId and game.PlaceId~=H.config.thirdPlaceId then warn("[Hub 2.8] Second or Third Sea required"); return end
     H.buildUI()
+    if H.config.sea==0 then H.status("movement","Unknown place: automation not started"); return end
     H.startMovement()
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Sea "..H.config.sea.." Hub V2.8.22","Sea detection and Castle Raid")
+    H.notify("Blox Fruits Hub V2.8.23","Automatic First / Second / Third Sea detection")
 end
 end)()(H)
