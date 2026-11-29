@@ -4,7 +4,7 @@ local H = {}
 ;(function()
 return function(H)
     H.config = {
-        sea=({[2753915549]=1,[4442272183]=2,[7449423635]=3})[game.PlaceId] or 0, speed=120, speeds={60,80,120,180,240,320},
+        sea=({[2753915549]=1,[85211729168715]=1,[4442272183]=2,[79091703265657]=2,[7449423635]=3,[100117331123089]=3})[game.PlaceId] or 0, speed=120, speeds={60,80,120,180,240,320},
         factory=true, collect=true, autoStore=true, dropFull=true, gacha=false, noClip=false, esp=true,
         alerts=true, highValue=true, fullMap=true, weapon="Electric Claw",
         bossRetreatHP=0.40, bossResumeHP=0.95, bossRetreatDistance=180,
@@ -2148,7 +2148,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.23",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.24",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -2280,11 +2280,23 @@ end)()(H)
 ;(function()
 return function(H)
     H.buildUI()
-    if H.config.sea==0 then H.status("movement","Unknown place: automation not started"); return end
+    print("[Hub 2.8.24] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Private server:",game.PrivateServerId~="")
+    if H.config.sea==0 then
+        H.status("movement","Unknown PlaceId: "..tostring(game.PlaceId).." | ESP only")
+        H.startFruit()
+        task.spawn(function()
+            while H.state.running do
+                local ok,err=pcall(function() H.scan(); H.updateUI() end)
+                if not ok then warn("[ESP scan]",err) end
+                task.wait(6)
+            end
+        end)
+        return
+    end
     H.startMovement()
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Blox Fruits Hub V2.8.23","Automatic First / Second / Third Sea detection")
+    H.notify("Blox Fruits Hub V2.8.24","Automatic First / Second / Third Sea detection")
 end
 end)()(H)
