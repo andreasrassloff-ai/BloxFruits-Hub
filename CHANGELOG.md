@@ -90,3 +90,6 @@
 
 ### 2.8.26
 - Add Equipped Fruit weapon option; resolve the active fruit combat Tool from character/backpack, distinguish physical fruit items and avoid activating ambiguous inventory fruit tools. Use existing M1 input methods for mastery farming and display detected fruit/mastery. Keep previous default weapon. No skill-key casting or live validation; mastery depends on damage and kill credit in game.
+
+### 2.8.27
+- Prefer Tool:Activate/Deactivate for M1; remove global mouse1click and only use virtual input fallback while Roblox is focused. Use Tool only in background; game/executor may still require focus. Bound quest and entrance remote waits to 12 seconds without duplicating pending same-command requests. Clean combat state after worker exceptions and show worker step age and window focus. Purchase/storage requests unchanged to avoid duplicate irreversible actions. Live validation pending.
