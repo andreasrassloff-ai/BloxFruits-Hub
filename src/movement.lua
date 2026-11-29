@@ -68,6 +68,10 @@ return function(H)
         pose.r.CFrame=CFrame.lookAt(p,p-Vector3.new(0,1,0),pose.heading or Vector3.new(0,0,-1))
     end
     function H.startMovement()
+        local input=game:GetService("UserInputService")
+        s.windowFocused=true
+        H.connect(input.WindowFocused,function() s.windowFocused=true end)
+        H.connect(input.WindowFocusReleased,function() s.windowFocused=false end)
         H.connect(H.run.PreSimulation,H.ensureUnseated)
         H.connect(H.player.CharacterRemoving,H.restoreSeat)
         H.connect(H.run.PreSimulation,holdBossPose)
@@ -98,7 +102,7 @@ return function(H)
                     if not remote then return false end
                     local entrance=goingInside and Vector3.new(61163,11,1819) or Vector3.new(3864,6,-1926)
                     H.status("movement",goingInside and "Entering Underwater City" or "Leaving Underwater City")
-                    local ok=pcall(function() remote:InvokeServer("requestEntrance",entrance) end)
+                    local ok=H.questRequest(remote,"requestEntrance",entrance)
                     if not ok then return false end
                     for _=1,24 do
                         if not H.active(v) then return false end
@@ -124,7 +128,7 @@ return function(H)
                 if not remote then return false end
                 local entrance=goingInside and Vector3.new(923,127,32853) or Vector3.new(-6509,89,-133)
                 H.status("movement",goingInside and "Entering Cursed Ship" or "Leaving Cursed Ship")
-                local ok=pcall(function() remote:InvokeServer("requestEntrance",entrance) end)
+                local ok=H.questRequest(remote,"requestEntrance",entrance)
                 if not ok then return false end
                 for _=1,24 do
                     if not H.active(v) then return false end
@@ -167,16 +171,13 @@ return function(H)
     end
     -- Attempt a normal M1 input through available client input methods.
     local function clickM1(tool,root,method)
-        if method=="MouseClick" then
-            if type(mouse1click)~="function" then return false,"mouse1click unavailable" end
-            return pcall(mouse1click)
-        end
         if method=="Tool" then
             return pcall(function()
                 tool:Activate()
                 task.delay(0.07,function() if tool.Parent then pcall(function() tool:Deactivate() end) end end)
             end)
         end
+        if s.windowFocused==false then return false,"Roblox window unfocused" end
         local camera=H.world.CurrentCamera
         if not camera then return false,"No camera" end
         local p,onScreen=camera:WorldToViewportPoint(root.Position)
@@ -196,7 +197,7 @@ return function(H)
             end)
         end)
     end
-    local methods=type(mouse1click)=="function" and {"MouseClick","VirtualInputManager","VirtualUser","Tool"} or {"VirtualInputManager","VirtualUser","Tool"}
+    local methods={"Tool","VirtualInputManager","VirtualUser"}
     local function equippedWeapon()
         local ch,_,h=H.char()
         if not ch or not h then return end
@@ -271,7 +272,9 @@ return function(H)
                 if not tool then
                     H.status(statusKey,"Hover active | Weapon missing: "..c.weapon)
                 else
-                    if now-a.lastDamage>3 and now-a.lastSwitch>3 then
+                    if s.windowFocused==false then
+                        a.method=1
+                    elseif now-a.lastDamage>3 and now-a.lastSwitch>3 then
                         a.method=a.method%#methods+1
                         a.lastSwitch=now
                     end
@@ -281,7 +284,7 @@ return function(H)
                     H.status(statusKey,"M1: "..tool.Name.." | "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
                     if not ok then
                         warn("[Combat M1]",mode,method,err)
-                        a.method=a.method%#methods+1
+                        a.method=s.windowFocused==false and 1 or a.method%#methods+1
                         a.lastSwitch=now
                     end
                 end
