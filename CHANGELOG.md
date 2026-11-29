@@ -81,3 +81,6 @@
 
 ### 2.8.23
 - One loader for all three seas; add 26 First Sea regular quest entries and Jungle Gacha fallback, Underwater City entrance handling, disable Factory/Castle Raid in First Sea. Unknown place opens UI without starting automation. First Sea quest bosses, special access routes and newer Third Sea quests are not fully implemented. Community coordinates and live behavior untested.
+
+### 2.8.24
+- Recognize alternate public PlaceIds for all three seas. Print detected place and sea on startup. For unrecognized places initialize passive fruit scan/ESP without automated movement or purchases. Public server behavior not live tested; ESP can only show replicated objects.
