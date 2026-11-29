@@ -693,19 +693,32 @@ return function(H)
     local names={}
     for _,n in ipairs({"Rocket","Spin","Blade","Chop","Spring","Bomb","Smoke","Spike","Flame","Eagle","Falcon","Ice","Sand","Dark","Diamond","Light","Rubber","Barrier","Creation","Ghost","Revive","Magma","Quake","Buddha","Love","Spider","String","Sound","Phoenix","Portal","Door","Rumble","Lightning","Pain","Paw","Blizzard","Gravity","Mammoth","T-Rex","Dough","Shadow","Venom","Control","Spirit","Soul","Gas","Leopard","Tiger","Yeti","Kitsune","Dragon","Dragon East","Dragon West","East Dragon","West Dragon","Magnet","Kilo"}) do names[H.norm(n)]=true end
     local function known(n)
-        local x=H.norm(n)
+        local x=H.norm(n):gsub("%b[]",""):gsub("%b()","")
         if x=="fruit" or names[x] or names[x:gsub("fruit$",""):gsub("^fruit","")] then return true end
         local a,b=tostring(n):match("^(.+)%-(.+)$")
         return a and b and H.norm(a)==H.norm(b) and names[H.norm(a)] or false
     end
     function H.fruitName(o)
         local a=o:GetAttribute("OriginalName")
-        return (a and known(a)) or known(o.Name) or (o:IsA("Tool") and o.ToolTip:lower():find("blox fruit",1,true)) or false
+        if (a and known(a)) or known(o.Name) then return true end
+        for _,key in ipairs({"FruitName","FruitType","FruitId"}) do
+            local value=o:GetAttribute(key)
+            if type(value)=="string" and known(value) then return true end
+        end
+        return o:IsA("Tool") and o.ToolTip:lower():find("blox fruit",1,true)~=nil or false
     end
-    function H.fruitDisplay(o) return tostring(o:GetAttribute("OriginalName") or o.Name) end
+    function H.fruitDisplay(o)
+        return tostring(o:GetAttribute("OriginalName") or o:GetAttribute("FruitName") or o.Name)
+    end
     function H.isFruit(o)
         if not o:IsDescendantOf(H.world) or (not o:IsA("Tool") and not o:IsA("Model")) or H.insideCharacter(o) or not H.fruitName(o) then return false end
-        if o:IsA("Model") and (o:FindFirstChildOfClass("Humanoid") or not o:FindFirstChild("Handle",true)) then return false end
+        if o:IsA("Model") then
+            if o:FindFirstChildOfClass("Humanoid") then return false end
+            local handle=o:FindFirstChild("Handle",true)
+            local identity=o:GetAttribute("OriginalName") or o:GetAttribute("FruitName") or o:GetAttribute("FruitType")
+            -- Allow handle-less models only when they carry a recognized fruit identity.
+            if not handle and not (type(identity)=="string" and known(identity)) then return false end
+        end
         local p=o.Parent
         while p and p~=H.world do
             if p:IsA("Model") and H.fruitName(p) then return false end
@@ -903,17 +916,26 @@ return function(H)
         if s.markers[o] then s.markers[o]:Destroy(); s.markers[o]=nil end
     end
     function H.marker(o)
-        if not c.esp or s.markers[o] or not H.ui then return end
+        if not c.esp or not H.ui or not H.ui.gui or not H.ui.gui.Parent then return end
+        if not H.isFruit(o) then H.removeMarker(o); return end
         local p=H.part(o)
-        if not p then return end
+        if not p then H.removeMarker(o); return end
+        local existing=s.markers[o]
+        if existing and existing.Parent and existing.Adornee==p and existing:FindFirstChild("Info") then
+            existing.Enabled=true
+            return
+        end
+        H.removeMarker(o)
         local g=Instance.new("BillboardGui")
-        g.Adornee=p; g.AlwaysOnTop=true; g.Size=UDim2.fromOffset(220,65); g.StudsOffset=Vector3.new(0,4,0); g.MaxDistance=30000
+        g.Name="FruitESPMarker"; g.Adornee=p; g.AlwaysOnTop=true; g.Enabled=true
+        g.Size=UDim2.fromOffset(220,65); g.StudsOffset=Vector3.new(0,4,0); g.MaxDistance=30000
         local t=Instance.new("TextLabel")
         t.Name="Info"; t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.TextColor3=Color3.fromRGB(125,255,170); t.TextStrokeTransparency=0.2; t.TextSize=16; t.TextWrapped=true; t.Text=H.fruitDisplay(o); t.Parent=g
         g.Parent=H.ui.gui; s.markers[o]=g
     end
     function H.registerFruit(o)
-        if not s.running or not H.isFruit(o) or s.fruits[o] or ignoreDropped(o) then return end
+        if not s.running or not H.isFruit(o) or ignoreDropped(o) then return end
+        if s.fruits[o] then H.marker(o); return end
         local p=H.pos(o)
         if not p then return end
         local now,n=os.clock(),H.fruitDisplay(o)
@@ -927,13 +949,14 @@ return function(H)
     end
     function H.startFruit()
         local pending={}
+        s.fruitListenerActive=true
         H.connect(H.world.DescendantAdded,function(o)
             if not s.running then return end
             local p=o
             for _=1,6 do
                 if not p or p==H.world then break end
                 if (p:IsA("Tool") or p:IsA("Model")) and H.fruitName(p) then
-                    pending[p]=os.clock()+0.3
+                    pending[p]=pending[p] or os.clock()+0.3
                 end
                 p=p.Parent
             end
@@ -1044,12 +1067,20 @@ return function(H)
         s.scanBusy=true
         local ok,err=pcall(function()
             local found={}
+            local scanned,errors=0,0
             local scanChests=s.mode=="Chest" or s.mode=="Explore"
             local objects=H.world:GetDescendants()
             for i,o in ipairs(objects) do
                 if not s.running then return end
                 if o.Parent then
-                    if o:IsA("Tool") or o:IsA("Model") then H.registerFruit(o) end
+                    if o:IsA("Tool") or o:IsA("Model") then
+                        scanned+=1
+                        local registered,err=pcall(H.registerFruit,o)
+                        if not registered then
+                            errors+=1
+                            if errors<=3 then warn("[Fruit scan]",o.Name,err) end
+                        end
+                    end
                     if scanChests and isChest(o) then table.insert(found,o) end
                 end
                 if i%250==0 then task.wait() end
@@ -1057,7 +1088,7 @@ return function(H)
             if not s.running then return end
             if scanChests then s.chests=found end
             for o in pairs(s.fruits) do if not H.isFruit(o) then s.fruits[o]=nil; H.removeMarker(o) end end
-            s.scanned=true
+            s.scanned=true; s.fruitScanAt=os.clock(); s.fruitScanObjects=scanned; s.fruitScanErrors=errors
         end)
         s.scanBusy=false
         if not ok then error(err) end
@@ -2148,7 +2179,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.24",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.25",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -2180,7 +2211,7 @@ return function(H)
         line("factoryTimer","Next Factory: Unknown",gold); line("factory","Waiting for announcement"); line("coreHP","Core HP: --")
         line("factoryAttack","Core M1: idle",nil,35); line("factoryHover","Core hover: idle",nil,35)
         if c.sea==2 or c.sea==3 then wide((c.sea==3 and "Confirm Castle Raid End" or "Confirm Factory End"),function() s.factory.lastEnd=os.clock() end) end
-        heading("FRUITS",green); setting("collect","Auto Collect Fruit"); setting("autoStore","Auto Store Fruit"); setting("dropFull","Drop if Storage Full"); line("store","Store: idle",nil,35); line("storeStats","Stored: 0 | Dropped: 0"); line("collect","Waiting for fruit"); line("fruitCount","Detected: 0"); line("fruitTimer","Next Fruit: Unknown",gold)
+        heading("FRUITS",green); setting("collect","Auto Collect Fruit"); setting("autoStore","Auto Store Fruit"); setting("dropFull","Drop if Storage Full"); line("store","Store: idle",nil,35); line("storeStats","Stored: 0 | Dropped: 0"); line("collect","Waiting for fruit"); line("fruitCount","Detected: 0"); line("espStatus","ESP: initializing",nil,35); line("fruitTimer","Next Fruit: Unknown",gold)
         setting("alerts","Alerts"); setting("esp","Fruit ESP",function() for o in pairs(s.fruits) do if c.esp then H.marker(o) else H.removeMarker(o) end end end)
         wide("Confirm Fruit Spawn",function() s.lastFruit=os.clock(); s.fruitAlerted=false end)
         U.interval=wide("Spawn interval",function() c.fruitInterval=c.fruitInterval==2700 and 3600 or 2700; s.fruitAlerted=false end)
@@ -2256,6 +2287,9 @@ return function(H)
             if marker and marker:FindFirstChild("Info") then local d=H.distance(o); marker.Info.Text=x.name.."\n"..(d==math.huge and "Unknown" or math.floor(d).." studs") end
         end
         U.storeStats.Text="Stored: "..s.counts.stored.." | Dropped: "..s.counts.dropped
+        local marked=0
+        for _,marker in pairs(s.markers) do if marker.Parent and marker.Adornee and marker.Enabled then marked+=1 end end
+        U.espStatus.Text=not c.esp and "ESP: OFF" or ("ESP: ON | Markers: "..marked.." | "..(s.fruitScanAt and ("Scan "..math.floor(now-s.fruitScanAt).."s ago | Errors: "..(s.fruitScanErrors or 0)) or "Waiting for first scan"))
         U.fruitCount.Text="Detected: "..n.." | Collected: "..s.counts.collected.." | Total: "..s.counts.fruits
         if s.minimized then return end
         local scroll=U.list.CanvasPosition
@@ -2280,7 +2314,7 @@ end)()(H)
 ;(function()
 return function(H)
     H.buildUI()
-    print("[Hub 2.8.24] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Private server:",game.PrivateServerId~="")
+    print("[Hub 2.8.25] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled)
     if H.config.sea==0 then
         H.status("movement","Unknown PlaceId: "..tostring(game.PlaceId).." | ESP only")
         H.startFruit()
@@ -2297,6 +2331,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Blox Fruits Hub V2.8.24","Automatic First / Second / Third Sea detection")
+    H.notify("Blox Fruits Hub V2.8.25","Fruit ESP diagnostics and marker repair")
 end
 end)()(H)
