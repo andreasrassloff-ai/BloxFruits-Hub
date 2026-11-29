@@ -567,14 +567,10 @@ return function(H)
     local function equippedWeapon()
         local ch,_,h=H.char()
         if not ch or not h then return end
-        local tool=ch:FindFirstChild(c.weapon)
-        if tool and tool:IsA("Tool") then return tool end
-        local bag=H.player:FindFirstChild("Backpack")
-        tool=bag and bag:FindFirstChild(c.weapon)
-        if tool and tool:IsA("Tool") then
-            h:EquipTool(tool)
-            if tool.Parent==ch then return tool end
-        end
+        local tool=H.resolveCombatTool()
+        if not tool then return end
+        if tool.Parent~=ch then h:EquipTool(tool) end
+        if tool.Parent==ch and H.isCombatTool(tool) then return tool end
     end
     local function bossAttack(obj,root,v)
         local mode=s.priority
@@ -585,8 +581,8 @@ return function(H)
         local enemyHum=obj:FindFirstChildOfClass("Humanoid")
         if not r or not h or not enemyHum then return false end
         local a=state.attackState
-        if not a or a.obj~=obj then
-            a={obj=obj,method=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0,nextDiagnostic=0,clicks=0}
+        if not a or a.obj~=obj or a.weapon~=c.weapon then
+            a={obj=obj,weapon=c.weapon,method=1,lastHP=enemyHum.Health,lastDamage=os.clock(),lastSwitch=os.clock(),nextClick=0,nextDiagnostic=0,clicks=0}
             state.attackState=a
             H.log(mode.." hover engaged: "..obj.Name)
         end
@@ -649,7 +645,7 @@ return function(H)
                     local method=methods[a.method]
                     local ok,err=clickM1(tool,root,method)
                     if ok then a.clicks+=1 end
-                    H.status(statusKey,"M1: "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
+                    H.status(statusKey,"M1: "..tool.Name.." | "..method.." | Clicks: "..a.clicks..(now-a.lastDamage>8 and " | No damage observed" or ""))
                     if not ok then
                         warn("[Combat M1]",mode,method,err)
                         a.method=a.method%#methods+1
@@ -668,12 +664,7 @@ return function(H)
         if s.priority=="Level" or s.priority=="Factory" then return bossAttack(obj,root,v) end
         local ch,r,h=H.char()
         if not r or not h or h.Health<=0 then return false end
-        local tool=ch:FindFirstChild(c.weapon)
-        if not tool then
-            local b=H.player:FindFirstChild("Backpack")
-            tool=b and b:FindFirstChild(c.weapon)
-            if tool and tool:IsA("Tool") then h:EquipTool(tool) end
-        end
+        local tool=equippedWeapon()
         if not tool or not tool:IsA("Tool") then H.status("movement","Weapon missing: "..c.weapon); return false end
         local p=root.Position
         if (r.Position-p).Magnitude>7 then return H.fly(p+Vector3.new(0,0,4),v,obj) end
@@ -740,6 +731,53 @@ return function(H)
         local name=o.Name:lower()
         return type(orig)=="string" and orig~="" and name:match("fruit%s*$")~=nil
             and o:FindFirstChild("Handle")~=nil
+    end
+    -- A fruit ability is not a physical fruit item. Require positive ability
+    -- evidence and reject pickup/storage item naming before combat selection.
+    function H.isFruitAbility(o)
+        if not o or not o:IsA("Tool") or not H.owned(o) then return false end
+        local raw=o.Name
+        local n=H.norm(raw)
+        if n=="fruit" or n:match("fruit$") or n:match("^fruit") or physical(o) then return false end
+        local handle=o:FindFirstChild("Handle")
+        local original=o:GetAttribute("OriginalName")
+        local a,b=raw:match("^(.+)%-(.+)$")
+        local abilityName=a and b and H.norm(a)==H.norm(b) and names[H.norm(a)]
+        local tip=H.norm(o.ToolTip)
+        local data=H.player:FindFirstChild("Data")
+        local active=data and (data:FindFirstChild("DevilFruit") or data:FindFirstChild("BloxFruit"))
+        local activeName=active and active:IsA("StringValue") and H.norm(active.Value) or ""
+        local matchesActive=activeName~="" and (n==activeName or activeName==n..n)
+        -- A physical tool with a Handle and storage identity is ambiguous:
+        -- do not activate it unless it has the explicit ability name and mastery.
+        local mastery=o:FindFirstChild("Level") or o:FindFirstChild("Mastery")
+        if handle and original and not (abilityName and mastery) then return false end
+        return (abilityName and (not handle or mastery~=nil))
+            or ((tip=="bloxfruit" or matchesActive) and H.fruitName(o) and (not handle or mastery~=nil))
+            or false
+    end
+    function H.isCombatTool(o)
+        if not o or not o:IsA("Tool") or not H.owned(o) then return false end
+        if H.isFruitAbility(o) then return true end
+        return not H.fruitName(o)
+    end
+    function H.resolveCombatTool()
+        local ch=H.player.Character
+        local bag=H.player:FindFirstChild("Backpack")
+        local function find(root)
+            if not root then return end
+            if c.weapon~="Equipped Fruit" then
+                local tool=root:FindFirstChild(c.weapon)
+                if H.isCombatTool(tool) then return tool end
+                return
+            end
+            local selected
+            for _,tool in ipairs(root:GetChildren()) do
+                if H.isFruitAbility(tool) and (not selected or tool.Name<selected.Name) then selected=tool end
+            end
+            return selected
+        end
+        return find(ch) or find(bag)
     end
     function H.storeReady()
         if not c.autoStore then return false end
@@ -2179,7 +2217,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.25",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.26",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -2231,11 +2269,18 @@ return function(H)
         wide("Reset Route",function() H.generateRoute(); if s.priority=="Chest" or s.priority=="Explore" then s.epoch+=1; H.stop() end end)
         heading("AUTO LEVEL / QUEST FARM",red); mode("Level","Auto Level / Quest Farm"); line("farmLevel","Your level: --"); line("levelSource","Source: --",nil,35)
         U.weapon=wide("Weapon: "..c.weapon,function()
-            local seen,tools={},{}
-            for o in pairs(H.inventory()) do if not H.fruitName(o) and not seen[o.Name] then seen[o.Name]=true; table.insert(tools,o.Name) end end
+            local seen,tools={},{"Equipped Fruit"}
+            for o in pairs(H.inventory()) do
+                if H.isCombatTool(o) and not H.isFruitAbility(o) and not seen[o.Name] then
+                    seen[o.Name]=true; table.insert(tools,o.Name)
+                end
+            end
             table.sort(tools)
-            if #tools>0 then local i=table.find(tools,c.weapon) or 0; c.weapon=tools[i%#tools+1] end
+            local i=table.find(tools,c.weapon) or 0
+            c.weapon=tools[i%#tools+1]
+            U.weapon.Text="Weapon: "..c.weapon
         end)
+        line("fruitWeapon","Fruit ability: --",green,35)
         U.hoverHeight=wide("Farm hover: "..c.bossHoverHeight.." studs",function()
             local i=table.find(c.bossHoverHeights,c.bossHoverHeight) or 1
             c.bossHoverHeight=c.bossHoverHeights[i%#c.bossHoverHeights+1]
@@ -2257,6 +2302,12 @@ return function(H)
             x.o.BackgroundColor3=on and Color3.fromRGB(35,85,55) or Color3.fromRGB(42,40,58)
         end
         U.speed.Text="Speed: "..c.speed; U.weapon.Text="Weapon: "..c.weapon; U.interval.Text="Spawn interval: "..(c.fruitInterval / 60) .. " min"
+        local activeFruit
+        for o in pairs(H.inventory()) do
+            if H.isFruitAbility(o) and (not activeFruit or o.Name<activeFruit.Name) then activeFruit=o end
+        end
+        local mastery=activeFruit and (activeFruit:FindFirstChild("Level") or activeFruit:FindFirstChild("Mastery"))
+        U.fruitWeapon.Text=activeFruit and ("Fruit ability: "..activeFruit.Name..(mastery and mastery:IsA("ValueBase") and (" | Mastery: "..tostring(mastery.Value)) or "")) or "Fruit ability: not detected"
         local connected=H.world.DistributedGameTime
         U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
         U.priority.Text="Priority: "..(c.sea==3 and s.priority=="Factory" and "Castle Raid" or s.priority)
@@ -2314,7 +2365,7 @@ end)()(H)
 ;(function()
 return function(H)
     H.buildUI()
-    print("[Hub 2.8.25] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled)
+    print("[Hub 2.8.26] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled)
     if H.config.sea==0 then
         H.status("movement","Unknown PlaceId: "..tostring(game.PlaceId).." | ESP only")
         H.startFruit()
@@ -2331,6 +2382,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Blox Fruits Hub V2.8.25","Fruit ESP diagnostics and marker repair")
+    H.notify("Blox Fruits Hub V2.8.26","Equipped Fruit M1 mastery farming")
 end
 end)()(H)
