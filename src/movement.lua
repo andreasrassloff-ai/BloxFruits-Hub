@@ -85,6 +85,32 @@ return function(H)
         H.connect(H.player.CharacterRemoving,H.restoreClip)
     end
     function H.fly(target,v,obj)
+        if c.sea==1 and H.active(v) then
+            local _,root=H.char()
+            if root then
+                local inside=root.Position.X>50000
+                local goingInside=target.X>50000
+                if inside~=goingInside then
+                    local now=os.clock()
+                    if s.lastEntrance and now-s.lastEntrance<8 then return false end
+                    s.lastEntrance=now
+                    local remote=H.remote()
+                    if not remote then return false end
+                    local entrance=goingInside and Vector3.new(61163,11,1819) or Vector3.new(3864,6,-1926)
+                    H.status("movement",goingInside and "Entering Underwater City" or "Leaving Underwater City")
+                    local ok=pcall(function() remote:InvokeServer("requestEntrance",entrance) end)
+                    if not ok then return false end
+                    for _=1,24 do
+                        if not H.active(v) then return false end
+                        local _,r=H.char()
+                        if r and (r.Position.X>50000)==goingInside then break end
+                        task.wait(0.25)
+                    end
+                    local _,r=H.char()
+                    if not r or (r.Position.X>50000)~=goingInside then return false end
+                end
+            end
+        end
         -- Cursed Ship is a separate streamed area. Use its regular entrance when crossing regions.
         local _,currentRoot=H.char()
         if c.sea==2 and currentRoot and H.active(v) then
