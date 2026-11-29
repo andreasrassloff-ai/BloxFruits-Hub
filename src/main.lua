@@ -1,6 +1,6 @@
 return function(H)
     H.buildUI()
-    print("[Hub 2.8.26] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled)
+    print("[Hub 2.8.27] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled)
     if H.config.sea==0 then
         H.status("movement","Unknown PlaceId: "..tostring(game.PlaceId).." | ESP only")
         H.startFruit()
@@ -17,5 +17,5 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Blox Fruits Hub V2.8.26","Equipped Fruit M1 mastery farming")
+    H.notify("Blox Fruits Hub V2.8.27","Tool M1 and farm recovery diagnostics")
 end
