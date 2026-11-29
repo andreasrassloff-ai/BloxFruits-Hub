@@ -78,3 +78,6 @@
 
 ### 2.8.22
 - Support Second and Third Sea with automatic place detection. Third Sea has 38 regular quest entries through Skull Slayer (2575); later Submerged Island quests and Third Sea quest bosses not yet implemented. Add announcement-driven Castle Raid with local enemy detection, shared HP protection, 75-minute estimate, and return to normal jobs. Third Sea Gacha fallback Mansion; Cursed Ship entrance logic only in Second Sea. Community coordinates, live verification pending.
+
+### 2.8.23
+- One loader for all three seas; add 26 First Sea regular quest entries and Jungle Gacha fallback, Underwater City entrance handling, disable Factory/Castle Raid in First Sea. Unknown place opens UI without starting automation. First Sea quest bosses, special access routes and newer Third Sea quests are not fully implemented. Community coordinates and live behavior untested.
