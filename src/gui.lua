@@ -24,7 +24,7 @@ return function(H)
         for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
-        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.26",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.27",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -94,7 +94,7 @@ return function(H)
             U.hoverHeight.Text="Farm hover: "..c.bossHoverHeight.." studs"
         end)
         line("boss","Quest farm inactive",nil,35); line("bossScan","Alive: scanning",nil,60); line("fallback","Quest: standby",nil,35); line("bossHP","Boss HP: --"); line("attackMode","M1: idle",nil,35); line("hover","Hover: idle",nil,35); line("playerHP","Player HP: --"); line("bossSafety","Combat safety: enabled",green,35)
-        heading("STATISTICS",purple); line("movement","Inactive"); line("stats",""); line("route",""); line("memory","")
+        heading("STATISTICS",purple); line("movement","Inactive"); line("worker","Worker: starting",nil,35); line("stats",""); line("route",""); line("memory","")
     end
     local function listRow(text,i)
         local l=label(U.list,text,UDim2.new(1,-8,0,58),UDim2.fromOffset(0,0),white)
@@ -117,6 +117,8 @@ return function(H)
         U.fruitWeapon.Text=activeFruit and ("Fruit ability: "..activeFruit.Name..(mastery and mastery:IsA("ValueBase") and (" | Mastery: "..tostring(mastery.Value)) or "")) or "Fruit ability: not detected"
         local connected=H.world.DistributedGameTime
         U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
+        local age=math.floor(now-(s.workerLastStep or now))
+        U.worker.Text="Worker: "..(s.workerJob or "Ready").." | Step: "..age.."s | Window: "..(s.windowFocused==false and "background" or "active")
         U.priority.Text="Priority: "..(c.sea==3 and s.priority=="Factory" and "Castle Raid" or s.priority)
         local level=H.data("Level")
         U.farmLevel.Text="Your level: "..tostring(level or "Waiting for level")
