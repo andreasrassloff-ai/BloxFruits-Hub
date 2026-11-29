@@ -40,12 +40,20 @@ return function(H)
         s.scanBusy=true
         local ok,err=pcall(function()
             local found={}
+            local scanned,errors=0,0
             local scanChests=s.mode=="Chest" or s.mode=="Explore"
             local objects=H.world:GetDescendants()
             for i,o in ipairs(objects) do
                 if not s.running then return end
                 if o.Parent then
-                    if o:IsA("Tool") or o:IsA("Model") then H.registerFruit(o) end
+                    if o:IsA("Tool") or o:IsA("Model") then
+                        scanned+=1
+                        local registered,err=pcall(H.registerFruit,o)
+                        if not registered then
+                            errors+=1
+                            if errors<=3 then warn("[Fruit scan]",o.Name,err) end
+                        end
+                    end
                     if scanChests and isChest(o) then table.insert(found,o) end
                 end
                 if i%250==0 then task.wait() end
@@ -53,7 +61,7 @@ return function(H)
             if not s.running then return end
             if scanChests then s.chests=found end
             for o in pairs(s.fruits) do if not H.isFruit(o) then s.fruits[o]=nil; H.removeMarker(o) end end
-            s.scanned=true
+            s.scanned=true; s.fruitScanAt=os.clock(); s.fruitScanObjects=scanned; s.fruitScanErrors=errors
         end)
         s.scanBusy=false
         if not ok then error(err) end
