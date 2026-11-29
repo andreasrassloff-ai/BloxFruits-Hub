@@ -182,6 +182,14 @@ return function(H)
         if not camera then return false,"No camera" end
         local p,onScreen=camera:WorldToViewportPoint(root.Position)
         local point=onScreen and p.Z>0 and Vector2.new(p.X,p.Y) or camera.ViewportSize/2
+        local frame=H.ui and H.ui.frame
+        if frame and frame.Parent and frame.Visible then
+            local a,z=frame.AbsolutePosition,frame.AbsoluteSize
+            if point.X>=a.X-48 and point.X<=a.X+z.X+48
+                and point.Y>=a.Y-48 and point.Y<=a.Y+z.Y+48 then
+                return false,"Combat click overlaps Hub"
+            end
+        end
         if method=="VirtualUser" then
             return pcall(function()
                 local vu=game:GetService("VirtualUser")
