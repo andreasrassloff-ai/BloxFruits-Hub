@@ -51,6 +51,53 @@ return function(H)
         return type(orig)=="string" and orig~="" and name:match("fruit%s*$")~=nil
             and o:FindFirstChild("Handle")~=nil
     end
+    -- A fruit ability is not a physical fruit item. Require positive ability
+    -- evidence and reject pickup/storage item naming before combat selection.
+    function H.isFruitAbility(o)
+        if not o or not o:IsA("Tool") or not H.owned(o) then return false end
+        local raw=o.Name
+        local n=H.norm(raw)
+        if n=="fruit" or n:match("fruit$") or n:match("^fruit") or physical(o) then return false end
+        local handle=o:FindFirstChild("Handle")
+        local original=o:GetAttribute("OriginalName")
+        local a,b=raw:match("^(.+)%-(.+)$")
+        local abilityName=a and b and H.norm(a)==H.norm(b) and names[H.norm(a)]
+        local tip=H.norm(o.ToolTip)
+        local data=H.player:FindFirstChild("Data")
+        local active=data and (data:FindFirstChild("DevilFruit") or data:FindFirstChild("BloxFruit"))
+        local activeName=active and active:IsA("StringValue") and H.norm(active.Value) or ""
+        local matchesActive=activeName~="" and (n==activeName or activeName==n..n)
+        -- A physical tool with a Handle and storage identity is ambiguous:
+        -- do not activate it unless it has the explicit ability name and mastery.
+        local mastery=o:FindFirstChild("Level") or o:FindFirstChild("Mastery")
+        if handle and original and not (abilityName and mastery) then return false end
+        return (abilityName and (not handle or mastery~=nil))
+            or ((tip=="bloxfruit" or matchesActive) and H.fruitName(o) and (not handle or mastery~=nil))
+            or false
+    end
+    function H.isCombatTool(o)
+        if not o or not o:IsA("Tool") or not H.owned(o) then return false end
+        if H.isFruitAbility(o) then return true end
+        return not H.fruitName(o)
+    end
+    function H.resolveCombatTool()
+        local ch=H.player.Character
+        local bag=H.player:FindFirstChild("Backpack")
+        local function find(root)
+            if not root then return end
+            if c.weapon~="Equipped Fruit" then
+                local tool=root:FindFirstChild(c.weapon)
+                if H.isCombatTool(tool) then return tool end
+                return
+            end
+            local selected
+            for _,tool in ipairs(root:GetChildren()) do
+                if H.isFruitAbility(tool) and (not selected or tool.Name<selected.Name) then selected=tool end
+            end
+            return selected
+        end
+        return find(ch) or find(bag)
+    end
     function H.storeReady()
         if not c.autoStore then return false end
         if s.storeBusy then return true end
