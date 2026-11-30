@@ -796,6 +796,18 @@ return function(H)
             or ((tip=="bloxfruit" or matchesActive) and H.fruitName(o) and (not handle or mastery~=nil))
             or false
     end
+    function H.newPhysicalFruit(before)
+        for o in pairs(H.inventory()) do
+            if not before[o] and o:IsA("Tool") and H.fruitName(o) and not H.isFruitAbility(o) then
+                local handle=o:FindFirstChild("Handle")
+                local n=H.norm(o.Name)
+                local identity=o:GetAttribute("OriginalName") or o:GetAttribute("FruitName") or o:GetAttribute("FruitType")
+                if handle and (physical(o) or n:match("fruit$") or (type(identity)=="string" and known(identity))) then
+                    return o,H.fruitDisplay(o)
+                end
+            end
+        end
+    end
     function H.isCombatTool(o)
         if not o or not o:IsA("Tool") or not H.owned(o) then return false end
         if H.isFruitAbility(o) then return true end
@@ -1762,10 +1774,11 @@ return function(H)
         local net=modules and modules:FindFirstChild("Net")
         local rf=net and net:FindFirstChild("RF/GachaNetworkRF")
         if rf and rf:IsA("RemoteFunction") then
+            H.log("Gacha purchase method: GachaNetworkRF")
             return pcall(function() return rf:InvokeServer({Context="Purchase",BoxName="ZiolesGacha"}) end)
         end
         local r=H.remote()
-        if r then return pcall(function() return r:InvokeServer("Cousin","Buy") end) end
+        if r then H.log("Gacha purchase method: Cousin Buy"); return pcall(function() return r:InvokeServer("Cousin","Buy") end) end
         return false,"No gacha remote"
     end
     -- Parse only explicit cooldowns; do not interpret prices or arbitrary numbers as time.
@@ -1867,7 +1880,12 @@ return function(H)
                 local path=o:GetFullName():lower()
                 local related=path:find("gacha",1,true) or path:find("zioles",1,true)
                     or lower:find("gacha",1,true) or lower:find("zioles",1,true)
-                local n=duration(t,related~=nil)
+                    or lower:find("random fruit",1,true)
+                local dialog=path:find("dialog",1,true)
+                local cooldownWords=lower:find("cooldown",1,true) or lower:find("come back",1,true)
+                    or lower:find("try again",1,true) or lower:find("wait",1,true)
+                    or lower:find("warten",1,true) or lower:find("erneut",1,true)
+                local n=(related or (dialog and cooldownWords)) and duration(t,related~=nil) or nil
                 if n and (not best or n>best) then best=n; raw=t end
             end
         end
@@ -1882,7 +1900,8 @@ return function(H)
         return o:IsDescendantOf(H.pg)
     end
     local function pressButton(o)
-        if not o or not visible(o) then return false end
+        if not o or not visible(o) or o.AbsoluteSize.X<=0 or o.AbsoluteSize.Y<=0 then return false end
+        if s.windowFocused==false then H.status("gacha","NPC dialog requires Roblox focus"); return false end
         local pos=o.AbsolutePosition+o.AbsoluteSize/2
         local ok,err=pcall(function()
             local vim=game:GetService("VirtualInputManager")
@@ -1890,7 +1909,7 @@ return function(H)
             task.wait(0.08)
             vim:SendMouseButtonEvent(math.floor(pos.X),math.floor(pos.Y),0,false,game,0)
         end)
-        if not ok then warn("[Gacha UI click]",err) end
+        if not ok then warn("[Gacha UI click]",err) else H.log("Gacha UI click: "..o:GetFullName()) end
         return ok
     end
     local function openNpc(npc,v)
@@ -1911,7 +1930,7 @@ return function(H)
             end
         end
         local camera=H.world.CurrentCamera
-        if camera then
+        if camera and s.windowFocused~=false then
             local point,onScreen=camera:WorldToViewportPoint(p+Vector3.new(0,1,0))
             if onScreen and point.Z>0 then
                 local ok=pcall(function()
@@ -2084,10 +2103,12 @@ return function(H)
         if not money or not price or money<price+c.reserve then return end
         local before=H.inventory()
         local beforeHUD=hudText()
+        H.log("Gacha at NPC: "..npc.Name.." | Beli: "..money.." | Estimated price: "..price)
         g.dialogBefore={text=beforeHUD,gui=visibleGui(),purchased=false}
         g.cooldownSource=nil
         g.nextAttempt=os.clock()+600
         H.status("gacha","Requesting purchase")
+        if not H.active(v) or not c.gacha then return end
         local response=table.pack(request())
         local ok,result=response[1],response[2]
         print("[Gacha response]",table.unpack(response,1,response.n))
@@ -2095,9 +2116,9 @@ return function(H)
         local hudRemaining,hudRaw
         local item,name
         for _=1,16 do
-            if not s.running then return end
+            if not H.active(v) or not c.gacha then return end
             task.wait(0.5)
-            item,name=H.newFruit(before)
+            item,name=H.newPhysicalFruit(before)
             local n,raw=hudCooldown(beforeHUD)
             if n and (not hudRemaining or n>hudRemaining) then hudRemaining=n; hudRaw=raw end
             if item then break end
@@ -2112,12 +2133,13 @@ return function(H)
         if not item and not spent and not remaining and H.active(v) and c.gacha then
             H.status("gacha","Opening Zioles dialog")
             local opened=openNpc(npc,v)
+            H.log("Gacha NPC interaction: "..tostring(opened))
             local previousButton,previousText
             if opened then
                 for _=1,24 do
                     if not H.active(v) or not c.gacha then break end
                     task.wait(0.5)
-                    item,name=H.newFruit(before)
+                    item,name=H.newPhysicalFruit(before)
                     after=H.data("Beli")
                     spent=after and after<money
                     local n,raw=hudCooldown(beforeHUD)
@@ -2132,12 +2154,12 @@ return function(H)
             end
             H.log("Gacha dialog result: "..(item and "fruit" or spent and "payment" or remaining and "cooldown" or "unconfirmed"))
         end
-        if item and spent then s.counts.gacha+=1; H.notify("Random fruit",name) end
+        if item then s.counts.gacha+=1; H.notify("Random fruit",name) end
         if item or spent then
             if g.dialogBefore then g.dialogBefore.purchased=true; g.dialogBefore.fruit=name end
             g.lastFruit=name or "Check inventory"; g.lastPurchase=os.clock(); g.nextAttempt=g.lastPurchase+c.gachaInterval
             g.cooldownSource="Purchase estimate"
-            H.status("gacha",item and spent and "Purchased: "..name or "Possible purchase; check inventory")
+            H.status("gacha",item and ("Purchased: "..name) or "Payment detected; check inventory")
         elseif remaining then
             syncCooldown(remaining,source)
         else
@@ -2150,13 +2172,21 @@ return function(H)
         g.busy=true
         local ok,err=pcall(function()
             local npc=travel(v)
-            if npc then buy(v,npc) elseif H.active(v) then g.nextAttempt=os.clock()+600; g.cooldownSource=nil end
+            if npc then
+                -- Keep the hub panel from intercepting the NPC or game-dialog click.
+                if H.ui and H.ui.frame then H.ui.frame.Visible=false end
+                buy(v,npc)
+            elseif H.active(v) then
+                H.log("Gacha arrival not confirmed; retry later")
+                g.nextAttempt=os.clock()+600; g.cooldownSource=nil
+            end
         end)
         if H.active(v) and g.dialogBefore then
             local okClose,closed=pcall(closeGacha,v,g.dialogBefore)
             if not okClose then warn("[Gacha close]",closed) end
             if not okClose or not closed then H.status("gacha","Result close unconfirmed; attempting storage") end
         end
+        if H.ui and H.ui.frame and H.ui.frame.Parent then H.ui.frame.Visible=true end
         g.dialogBefore=nil
         g.busy=false
         if not ok then g.nextAttempt=os.clock()+600; g.cooldownSource=nil; H.status("gacha","Error: "..tostring(err)); warn("[Gacha]",err) end
@@ -2296,7 +2326,7 @@ return function(H)
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
         U.frame=frame
-        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.29",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.30",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -2515,7 +2545,7 @@ return function(H)
     H.connect(H.player.OnTeleport,function(state,placeId)
         warn("[Hub TELEPORT]",tostring(state),"Destination:",placeId,"Current JobId:",game.JobId)
     end)
-    print("[Hub 2.8.29] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled,"JobId:",game.JobId)
+    print("[Hub 2.8.30] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled,"JobId:",game.JobId)
     if H.config.sea==0 then
         H.status("movement","Unknown PlaceId: "..tostring(game.PlaceId).." | ESP only")
         H.startFruit()
@@ -2532,6 +2562,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Blox Fruits Hub V2.8.29","UI recovery within current game session")
+    H.notify("Blox Fruits Hub V2.8.30","Gacha purchase confirmation and dialog fixes")
 end
 end)()(H)
