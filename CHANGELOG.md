@@ -96,3 +96,6 @@
 
 ### 2.8.28
 - Require X then F8 to intentionally stop; avoid simulated combat clicks overlapping Hub. Reuse list rows, prune disconnected event connections, log periodic heartbeat and explicit stop reasons. No recovery after external process termination; live test pending.
+
+### 2.8.29
+- Separate unexpected GUI removal from intentional shutdown. Recover missing GUI within same active runtime, preserving mode/config and recreating fruit markers. Stop old runtime if another Hub GUI exists. Rebind close key, throttle restoration attempts, log UI loss and teleport events with JobId. No recovery across client/executor termination or teleport to new session. Live validation pending.
