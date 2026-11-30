@@ -238,6 +238,6 @@ return function(H)
         return best,bestHum,bestRoot
     end
     function H.status(key,msg)
-        if H.ui and H.ui[key] then H.ui[key].Text=msg end
+        if H.ui and H.ui[key] and H.ui[key].Parent then H.ui[key].Text=msg end
     end
 end
