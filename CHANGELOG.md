@@ -99,3 +99,6 @@
 
 ### 2.8.29
 - Separate unexpected GUI removal from intentional shutdown. Recover missing GUI within same active runtime, preserving mode/config and recreating fruit markers. Stop old runtime if another Hub GUI exists. Rebind close key, throttle restoration attempts, log UI loss and teleport events with JobId. No recovery across client/executor termination or teleport to new session. Live validation pending.
+
+### 2.8.30
+- Preserve existing Gacha purchase requests. Narrow HUD cooldown scope and distinguish newly acquired physical fruit from active fruit abilities. Log purchase route, NPC arrival, and dialog clicks. Temporarily hide Hub frame during purchase/result UI interaction and restore it afterwards. Skip UI clicks when Roblox is unfocused. No live validation; remote and UI compatibility still depend on game/executor.
