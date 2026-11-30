@@ -387,7 +387,7 @@ return function(H)
         return best,bestHum,bestRoot
     end
     function H.status(key,msg)
-        if H.ui and H.ui[key] then H.ui[key].Text=msg end
+        if H.ui and H.ui[key] and H.ui[key].Parent then H.ui[key].Text=msg end
     end
 end
 end)()(H)
@@ -2224,7 +2224,7 @@ return function(H)
         end)
         task.spawn(function()
             while s.running do
-                local ok,e=pcall(function() H.clean(); H.updateUI() end)
+                local ok,e=pcall(function() H.updateUI(); H.clean() end)
                 if not ok then warn("[UI]",e) end
                 task.wait(1)
             end
@@ -2284,12 +2284,19 @@ return function(H)
         round(o); H.connect(o.MouseButton1Click,fn); return o
     end
     local buttons={}
-    function H.buildUI()
-        for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
+    local closeConnection
+    function H.buildUI(recovery)
+        if closeConnection then closeConnection:Disconnect(); closeConnection=nil end
+        table.clear(buttons)
+        table.clear(U)
+        s.minimized=false
+        if not recovery then
+            for _,n in ipairs({"SecondSeaHub","CustomFruitNotifier","AutoBossV21"}) do local old=H.pg:FindFirstChild(n); if old then old:Destroy() end end
+        end
         U.gui=new("ScreenGui",H.pg,{Name="SecondSeaHub",ResetOnSpawn=false,DisplayOrder=100})
         local frame=new("Frame",U.gui,{Size=UDim2.fromOffset(440,690),Position=UDim2.fromOffset(25,30),BackgroundColor3=Color3.fromRGB(18,20,28),Active=true,Draggable=true,BorderSizePixel=0}); round(frame)
         U.frame=frame
-        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.28",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
+        local title=label(frame,(({[1]="FIRST SEA HUB",[2]="SECOND SEA HUB",[3]="THIRD SEA HUB"})[c.sea] or "BLOX FRUITS HUB").." | V2.8.29",UDim2.fromOffset(340,40),UDim2.fromOffset(12,0),purple); title.TextSize=16
         local body=new("ScrollingFrame",frame,{Position=UDim2.fromOffset(0,40),Size=UDim2.fromOffset(440,650),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4})
         new("UIListLayout",body,{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder})
         new("UIPadding",body,{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,12),PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)})
@@ -2325,13 +2332,19 @@ return function(H)
                 if closeButton.Parent and os.clock()>=closeUntil then closeButton.Text="X" end
             end)
         end)
-        H.connect(game:GetService("UserInputService").InputBegan,function(input)
+        closeConnection=H.connect(game:GetService("UserInputService").InputBegan,function(input)
             if input.KeyCode==Enum.KeyCode.F8 and os.clock()<closeUntil then
                 H.shutdown("User confirmed close")
                 U.gui:Destroy()
             end
         end)
-        H.connect(U.gui.Destroying,function() H.shutdown("Hub GUI destroyed externally") end)
+        local ownGui=U.gui
+        H.connect(ownGui.Destroying,function()
+            if s.running and U.gui==ownGui then
+                s.guiLost=true
+                warn("[Hub UI LOST]","Destroyed","Runtime:",H.fmt(os.clock()-(s.startedAt or os.clock())))
+            end
+        end)
         line("session","Connected: --"); line("server","Server age: unknown"); line("priority","Priority: None",green)
         heading(c.sea==3 and "CASTLE RAID" or c.sea==2 and "FACTORY" or "SEA EVENTS",red); if c.sea==2 or c.sea==3 then setting("factory",c.sea==3 and "Auto Castle Raid" or "Auto Factory",function() if not c.factory then H.endFactory("Disabled",false) end end) end
         line("factoryTimer","Next Factory: Unknown",gold); line("factory","Waiting for announcement"); line("coreHP","Core HP: --")
@@ -2382,8 +2395,37 @@ return function(H)
         l.LayoutOrder=i
         return l
     end
+    function H.ensureUI()
+        if not s.running then return false end
+        local pg=H.player:FindFirstChildOfClass("PlayerGui")
+        if not pg then return false end
+        H.pg=pg
+        if U.gui and U.gui.Parent==pg and not s.guiLost then
+            return true
+        end
+        local other=pg:FindFirstChild("SecondSeaHub")
+        if other and other~=U.gui then
+            H.shutdown("Replaced by another Hub instance")
+            return false
+        end
+        local now=os.clock()
+        if now<(s.nextUiRecovery or 0) then return false end
+        s.nextUiRecovery=now+10
+        s.uiRecoveries=s.uiRecoveries or 0
+        if U.gui and U.gui.Parent then
+            -- Remove only our obsolete GUI, not another instance.
+            U.gui:Destroy()
+        end
+        for o in pairs(s.markers) do H.removeMarker(o) end
+        H.buildUI(true)
+        s.guiLost=false
+        s.uiRecoveries+=1
+        H.pruneConnections()
+        H.log("Hub UI restored #"..s.uiRecoveries.." | Mode: "..s.mode)
+        return true
+    end
     function H.updateUI()
-        if not U.gui or not U.gui.Parent then return end
+        if not H.ensureUI() then return end
         local now,f,g=os.clock(),s.factory,s.gacha
         for k,x in pairs(buttons) do
             local on=x.mode and s.mode==k or (not x.mode and c[k])
@@ -2401,7 +2443,7 @@ return function(H)
         U.session.Text="Connected: "..H.fmt(connected); U.server.Text="Server age: at least "..H.fmt(connected)
         local age=math.floor(now-(s.workerLastStep or now))
         U.worker.Text="Worker: "..(s.workerJob or "Ready").." | Step: "..age.."s | Window: "..(s.windowFocused==false and "background" or "active")
-        U.healthStatus.Text="Runtime: "..H.fmt(now-(s.startedAt or now)).." | Connections: "..#s.connections
+        U.healthStatus.Text="Runtime: "..H.fmt(now-(s.startedAt or now)).." | UI restores: "..(s.uiRecoveries or 0).." | Connections: "..#s.connections
         U.priority.Text="Priority: "..(c.sea==3 and s.priority=="Factory" and "Castle Raid" or s.priority)
         local level=H.data("Level")
         U.farmLevel.Text="Your level: "..tostring(level or "Waiting for level")
@@ -2470,7 +2512,10 @@ end)()(H)
 return function(H)
     H.state.startedAt=os.clock()
     H.buildUI()
-    print("[Hub 2.8.28] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled)
+    H.connect(H.player.OnTeleport,function(state,placeId)
+        warn("[Hub TELEPORT]",tostring(state),"Destination:",placeId,"Current JobId:",game.JobId)
+    end)
+    print("[Hub 2.8.29] PlaceId:",game.PlaceId,"Sea:",H.config.sea,"Streaming:",H.world.StreamingEnabled,"JobId:",game.JobId)
     if H.config.sea==0 then
         H.status("movement","Unknown PlaceId: "..tostring(game.PlaceId).." | ESP only")
         H.startFruit()
@@ -2487,6 +2532,6 @@ return function(H)
     H.startFruit()
     H.startFactoryListeners()
     H.startLoops()
-    H.notify("Blox Fruits Hub V2.8.28","Long-session UI stability and stop diagnostics")
+    H.notify("Blox Fruits Hub V2.8.29","UI recovery within current game session")
 end
 end)()(H)
