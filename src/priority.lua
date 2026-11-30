@@ -56,7 +56,7 @@ return function(H)
         end)
         task.spawn(function()
             while s.running do
-                local ok,e=pcall(function() H.clean(); H.updateUI() end)
+                local ok,e=pcall(function() H.updateUI(); H.clean() end)
                 if not ok then warn("[UI]",e) end
                 task.wait(1)
             end
