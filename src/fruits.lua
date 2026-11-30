@@ -75,6 +75,18 @@ return function(H)
             or ((tip=="bloxfruit" or matchesActive) and H.fruitName(o) and (not handle or mastery~=nil))
             or false
     end
+    function H.newPhysicalFruit(before)
+        for o in pairs(H.inventory()) do
+            if not before[o] and o:IsA("Tool") and H.fruitName(o) and not H.isFruitAbility(o) then
+                local handle=o:FindFirstChild("Handle")
+                local n=H.norm(o.Name)
+                local identity=o:GetAttribute("OriginalName") or o:GetAttribute("FruitName") or o:GetAttribute("FruitType")
+                if handle and (physical(o) or n:match("fruit$") or (type(identity)=="string" and known(identity))) then
+                    return o,H.fruitDisplay(o)
+                end
+            end
+        end
+    end
     function H.isCombatTool(o)
         if not o or not o:IsA("Tool") or not H.owned(o) then return false end
         if H.isFruitAbility(o) then return true end
